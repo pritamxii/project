@@ -1,883 +1,1633 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SSC CBT Simulator</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Aura - Daily Focus</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        
-        /* Custom scrollbar for palette */
-        ::-webkit-scrollbar { width: 6px; }
-        ::-webkit-scrollbar-track { background: #f1f1f1; }
-        ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 10px; }
-        ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
-        
-        /* Hide views by default */
-        .view-section { display: none; }
-        .view-section.active { display: flex; }
-        
-        /* Form elements outline fix */
-        textarea:focus, input:focus { outline: none; }
+        :root {
+            --bg: #FDFDFD;
+            --primary: #B2AC88;
+            --text: #333;
+            --today-border: #859B7B;
+            --past-day: #E6E6FA;
+            --modal-bg: rgba(255, 255, 255, 0.96);
+        }
 
-        /* Loader animation */
-        @keyframes spin { 100% { transform: rotate(360deg); } }
-        .animate-spin-slow { animation: spin 2s linear infinite; }
+        /* --- SPLASH SCREEN (AURA DESIGN) --- */
+        #splash-screen {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10000;
+            transition: opacity 0.8s ease-in-out, visibility 0.8s;
+        }
+
+        .aura-container {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .aura-glow {
+            position: absolute;
+            width: 140px;
+            height: 140px;
+            background: radial-gradient(circle, rgba(178,172,136,0.3) 0%, rgba(178,172,136,0) 70%);
+            border-radius: 50%;
+            animation: pulseGlow 2.5s infinite ease-in-out;
+            z-index: -1;
+        }
+
+        .splash-text {
+            font-family: 'Inter', sans-serif;
+            font-size: 42px;
+            font-weight: 300;
+            letter-spacing: 12px;
+            margin-left: 12px;
+            color: #000000;
+            opacity: 0;
+            animation: textReveal 1.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s forwards;
+        }
+
+        .splash-subtext {
+            font-family: 'Inter', sans-serif;
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 5px;
+            color: #A0AAB2;
+            text-transform: uppercase;
+            margin-top: 15px;
+            opacity: 0;
+            animation: fadeSubtext 1.2s ease 1s forwards;
+        }
+
+        @keyframes pulseGlow {
+            0% { transform: scale(0.8); opacity: 0.4; }
+            50% { transform: scale(1.6); opacity: 1; }
+            100% { transform: scale(0.8); opacity: 0.4; }
+        }
+
+        @keyframes textReveal {
+            from { transform: translateY(15px); opacity: 0; filter: blur(8px); }
+            to { transform: translateY(0); opacity: 1; filter: blur(0); }
+        }
+
+        @keyframes fadeSubtext {
+            to { opacity: 1; }
+        }
+
+        .fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        /* --- REST OF YOUR APP CSS --- */
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); margin: 0; padding: 8px; color: var(--text); }
+        .container { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+        .card { background: white; border-radius: 15px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.03); text-align: center; }
+
+        /* --- PROFILE PILL & SYNC BADGE --- */
+        .top-bar { display: flex; justify-content: space-between; align-items: center; padding: 5px 6px; gap: 8px; }
+        .brand-group { display: flex; align-items: center; gap: 8px; }
+        .profile-pill {
+            display: inline-flex; align-items: center; gap: 6px;
+            background: #F6F5F0; border: 1px solid #E8E5D8;
+            padding: 5px 10px; border-radius: 20px;
+            font-size: 11px; font-weight: 700; color: #444;
+            cursor: pointer; transition: 0.2s;
+        }
+        .profile-pill:active { transform: scale(0.96); }
+        .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #BDBDBD; display: inline-block; }
+        .sync-dot.online { background: #4CAF50; box-shadow: 0 0 6px rgba(76,175,80,0.5); }
+        .sync-dot.local { background: #42A5F5; }
+        .sync-dot.syncing { background: #FFB300; }
+
+        .achievement-container { background: white; border-radius: 15px; padding: 12px; border: 1px solid #F0F0F0; margin-bottom: 5px; }
+        .ach-title { font-size: 13px; font-weight: 800; color: #B2AC88; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .ach-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .ach-section { background: #fcfcfc; padding: 8px 4px; border-radius: 10px; border: 1px solid #f8f8f8; }
+        .ach-label { font-size: 9px; font-weight: bold; color: #AAA; margin-bottom: 3px; text-transform: uppercase; }
+        .ach-value { font-size: 14px; font-weight: 800; color: #555; margin-bottom: 5px; }
+        .medal-badge { font-size: 10px; font-weight: bold; padding: 3px 6px; border-radius: 20px; background: #EEE; color: #999; display: inline-block; }
+        .medal-badge.active { background: #FFF9C4; color: #856404; border: 1px solid #FFEBA1; }
+        
+        .calendar-nav { display: flex; overflow-x: auto; gap: 6px; padding: 15px 0 5px 0; scrollbar-width: none; }
+        .calendar-nav::-webkit-scrollbar { display: none; }
+        .day-pill { 
+            min-width: 45px; padding: 8px 4px; background: #fff; border-radius: 10px; border: 1px solid #F0F0F0;
+            cursor: pointer; text-align: center; flex-shrink: 0; transition: 0.2s; position: relative;
+        }
+        .day-pill.is-today { border: 2px solid var(--today-border); }
+        .day-pill.is-today::after { 
+            content: 'TODAY'; position: absolute; top: -14px; left: 50%; transform: translateX(-50%); 
+            font-size: 7px; background: var(--today-border); color: white; padding: 1px 4px; border-radius: 3px; font-weight: bold;
+        }
+        .day-pill.active { background: #FFF9C4 !important; border-color: #FFEB3B; }
+        .day-pill.is-past { background: var(--past-day); }
+        .day-pill .date-num { font-size: 16px; font-weight: 800; display: block; }
+
+        /* --- MONTHLY HEATMAP --- */
+        .hm-card { background: white; border-radius: 20px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); margin-bottom: 5px; }
+        .hm-title { font-size: 14px; font-weight: 800; color: #6C757D; display: flex; align-items: center; gap: 8px; margin-bottom: 15px; text-transform: uppercase; }
+        .hm-grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 8px; margin-bottom: 15px; }
+        .hm-day { aspect-ratio: 1; background: #F3F1EC; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: #6C757D; cursor: pointer; }
+        .hm-day.outline { border: 2px solid #85A089; background: #FDFDFD; }
+        .hm-lvl-1 { background: #C8E6C9; color: #2E7D32; }
+        .hm-lvl-2 { background: #81C784; color: white; }
+        .hm-lvl-3 { background: #4CAF50; color: white; }
+        .hm-lvl-4 { background: #2E7D32; color: white; }
+        .hm-legend { display: flex; align-items: center; gap: 6px; font-size: 13px; color: #6C757D; font-weight: 500; }
+        .hm-legend-box { width: 18px; height: 18px; border-radius: 4px; }
+        .hm-stats-card { background: white; border-radius: 20px; padding: 20px 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.04); display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .hm-stat { flex: 1; text-align: center; border-right: 1px solid #E9ECEF; }
+        .hm-stat:last-child { border-right: none; }
+        .hm-stat-val { font-size: 24px; font-weight: 800; color: #2E343A; margin-bottom: 4px; }
+        .hm-stat-lbl { font-size: 11px; font-weight: 600; color: #6C757D; text-transform: uppercase; }
+
+        .habit-container { border-radius: 15px; overflow: hidden; border: 1px solid #F0F0F0; margin-top: 5px; }
+        .habit-header { background: #fff; padding: 12px; text-align: left; font-size: 15px; font-weight: 800; color: #444; border-bottom: 1px solid #F8F8F8; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .copy-prev-btn {
+            background: #F6F5F0; border: 1px solid #E5E1D3; color: #6B654B;
+            font-size: 10px; font-weight: 800; padding: 5px 9px; border-radius: 8px;
+            cursor: pointer; text-transform: uppercase; white-space: nowrap;
+        }
+        .copy-prev-btn:active { transform: scale(0.95); }
+
+        .habit-row { display: flex; align-items: stretch; border-bottom: 1px solid #F8F8F8; min-height: 55px; cursor: pointer; user-select: none; transition: transform 0.1s; }
+        .habit-row:active { transform: scale(0.98); }
+        .habit-label { flex: 1; padding: 8px 15px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; font-weight: 700; }
+        
+        .task-content { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+        .task-meta { display: flex; gap: 8px; align-items: center; }
+        .task-time { font-size: 10px; opacity: 0.6; font-weight: 400; }
+        .task-pts { font-size: 10px; background: rgba(0,0,0,0.05); padding: 1px 5px; border-radius: 4px; color: var(--primary); }
+
+        .row-0 { background-color: #E8F5E9; color: #2E7D32; }
+        .row-1 { background-color: #F1F3E9; color: #556B2F; }
+        .row-2 { background-color: #E3F2FD; color: #1565C0; }
+        .row-3 { background-color: #F3E5F5; color: #6A1B9A; }
+        .row-4 { background-color: #FAF3E0; color: #8D6E63; }
+
+        .habit-check-area { width: 60px; display: flex; align-items: center; justify-content: center; background: #FFF9C4; border-left: 1px solid #F0F0F0; }
+        .custom-checkbox { width: 26px; height: 26px; border: 2px solid #CCC; border-radius: 6px; background: white; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .custom-checkbox.checked { background: #BA68C8; border-color: #BA68C8; color: white; }
+        .custom-checkbox.checked::after { content: '✓'; font-weight: bold; font-size: 16px; }
+        .delete-btn { font-size: 12px; opacity: 0.3; padding: 5px; cursor: pointer; }
+
+        .chart-container { height: 180px; width: 100%; }
+        .input-group { display: flex; gap: 5px; margin: 5px 0; }
+        .input-group input { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #EEE; outline: none; font-size: 14px; }
+        #ptsInput { width: 60px; flex: none; text-align: center; }
+        .input-group button { background: var(--primary); color: white; border: none; padding: 0 15px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+
+        /* --- MODALS --- */
+        .modal { 
+            display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); align-items: center; justify-content: center; 
+        }
+        .modal-content { 
+            background: var(--modal-bg); padding: 25px; border-radius: 20px; width: 85%; max-width: 360px; 
+            text-align: center; box-shadow: 0 15px 35px rgba(0,0,0,0.1);
+            animation: slideUp 0.3s ease-out;
+            border: 1px solid rgba(255,255,255,0.5);
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        @keyframes slideUp {
+            from { transform: translateY(20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .modal-content h4 { margin: 0 0 15px 0; color: var(--primary); font-size: 16px; text-transform: uppercase; letter-spacing: 1px; }
+        .modal-input { 
+            width: 100%; padding: 12px; border-radius: 12px; border: 1px solid #EEE; margin-bottom: 10px; 
+            outline: none; font-size: 14px; text-align: center; box-sizing: border-box; background: rgba(255,255,255,0.9);
+        }
+        .modal-btns { display: flex; gap: 10px; }
+        .modal-btns button { 
+            flex: 1; padding: 12px; border-radius: 12px; border: none; font-weight: 800; cursor: pointer; transition: 0.2s; 
+        }
+        .btn-confirm { background: var(--primary); color: white; }
+        .btn-cancel { background: #F5F5F5; color: #999; }
+        .btn-danger { background: #FFEBEE; color: #D32F2F; }
+
+        /* --- AUTH MODAL TABS --- */
+        .auth-tabs { display: flex; background: #F4F3EE; border-radius: 12px; padding: 4px; margin-bottom: 15px; gap: 4px; }
+        .auth-tab { flex: 1; padding: 8px 4px; border-radius: 9px; font-size: 11px; font-weight: 800; color: #888; cursor: pointer; border: none; background: transparent; }
+        .auth-tab.active { background: white; color: #333; box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+        .auth-note { font-size: 11px; color: #777; margin-bottom: 12px; line-height: 1.4; }
+        .auth-error { font-size: 11px; color: #D32F2F; background: #FFEBEE; padding: 8px; border-radius: 8px; margin-bottom: 10px; display: none; font-weight: 600; }
+        .profile-stats-box { background: #F9F8F4; border-radius: 12px; padding: 12px; margin-bottom: 14px; border: 1px solid #EFECE1; text-align: left; font-size: 12px; }
+        .profile-stats-row { display: flex; justify-content: space-between; padding: 4px 0; color: #555; }
+
+        /* --- NEW BOTTOM SHEET EXPORT MODAL --- */
+        .bottom-modal { align-items: flex-end; padding-bottom: 0; }
+        .bottom-sheet-content { 
+            background: var(--modal-bg); 
+            width: 100%; 
+            max-width: 600px;
+            border-radius: 28px 28px 0 0; 
+            padding: 20px 25px 40px 25px; 
+            box-sizing: border-box;
+            box-shadow: 0 -10px 40px rgba(0,0,0,0.1);
+            animation: slideUpSheet 0.3s cubic-bezier(0.1, 0.9, 0.2, 1);
+        }
+        @keyframes slideUpSheet {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+        .sheet-handle { width: 40px; height: 5px; background: #E0E0E0; border-radius: 10px; margin: 0 auto 20px auto; }
+        .sheet-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+        .sheet-title { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; color: #222; }
+        .close-sheet { width: 32px; height: 32px; background: #F5F5F5; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #555; cursor: pointer; transition: 0.2s; }
+        .close-sheet:active { background: #EAEAEA; transform: scale(0.9); }
+        .sheet-subtitle { font-size: 13px; color: #777; margin-top: 0; margin-bottom: 20px; text-align: left; }
+        
+        .export-option { 
+            background: #F6F5F0;
+            border-radius: 18px; 
+            padding: 16px; 
+            display: flex; 
+            align-items: center; 
+            gap: 16px; 
+            margin-bottom: 12px; 
+            cursor: pointer; 
+            transition: all 0.2s ease;
+            border: 1px solid #EFECE1;
+        }
+        .export-option:active { transform: scale(0.97); background: #EFECE1; }
+        .opt-icon { font-size: 26px; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
+        .opt-text { text-align: left; display: flex; flex-direction: column; gap: 2px; }
+        .opt-title { font-size: 15px; font-weight: 700; color: #333; }
+        .opt-desc { font-size: 12px; color: #888; }
+
+        #custom-toast {
+            visibility: hidden;
+            min-width: 180px;
+            background-color: #333;
+            color: #fff;
+            text-align: center;
+            border-radius: 50px;
+            padding: 10px 20px;
+            position: fixed;
+            z-index: 10001;
+            left: 50%;
+            bottom: 50px;
+            transform: translateX(-50%);
+            font-size: 13px;
+            font-weight: 600;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+            transition: visibility 0s, opacity 0.4s ease-in-out, transform 0.4s ease-in-out;
+            opacity: 0;
+        }
+        #custom-toast.show {
+            visibility: visible;
+            opacity: 1;
+            transform: translateX(-50%) translateY(-10px);
+        }
+        
+        .dev-sig { text-align: center; font-size: 10px; color: #E6E6FA; opacity: 0.6; margin-top: 15px; margin-bottom: 20px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; }
+
+        .history-container { 
+            max-height: 0; overflow: hidden; background: white; border-radius: 15px; border: 1px solid transparent; 
+            margin-top: 0; padding: 0 12px; transition: max-height 0.4s ease-out, padding 0.4s ease, margin-top 0.4s ease, border 0.2s ease; opacity: 0;
+        }
+        .history-container.open { max-height: 1000px; padding: 12px; margin-top: 5px; border: 1px solid #F0F0F0; opacity: 1; }
+        .history-title { font-size: 10px; font-weight: 800; color: #AAA; text-align: left; margin-bottom: 10px; text-transform: uppercase; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #F9F9F9; }
+        .history-item:last-child { border-bottom: none; }
+        .history-task-name { font-size: 14px; font-weight: 600; color: #444; }
+        .history-stats { text-align: right; }
+        .history-perc { font-size: 14px; font-weight: 800; color: #B2AC88; }
+        .history-count { font-size: 9px; color: #AAA; }
+        
+        .history-toggle-btn { 
+            width: 100%; padding: 12px; margin-top: 10px; border-radius: 10px; border: 1px solid #EEE; 
+            background: #FFF; color: #AAA; font-size: 11px; font-weight: bold; cursor: pointer; 
+            text-transform: uppercase; letter-spacing: 0.5px; transition: all 0.3s ease;
+        }
+        .history-toggle-btn.active { background: #FDFDFD; color: #FF5252; border-color: #FF5252; }
     </style>
 </head>
-<body class="bg-gray-100 min-h-screen text-gray-800 antialiased selection:bg-blue-200 selection:text-blue-900">
+<body>
 
-    <!-- VIEW 1: SETUP -->
-    <div id="setup-view" class="view-section active min-h-screen bg-[url('https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564&auto=format&fit=crop')] bg-cover bg-fixed items-center justify-center p-4">
-        <div class="backdrop-blur-xl bg-white/90 border border-white/50 w-full max-w-4xl rounded-3xl shadow-2xl overflow-hidden flex flex-col">
-            <div class="bg-gradient-to-r from-blue-700 to-indigo-800 p-8 text-center text-white">
-                <h1 class="text-3xl md:text-4xl font-black tracking-tight mb-2 flex justify-center items-center gap-3">
-                   <i class="ph-fill ph-brain text-4xl"></i> SSC CBT SIMULATOR
-                </h1>
-                <p class="text-blue-100 font-medium opacity-90 tracking-wide">Eduquity Pattern Examination Platform</p>
+<div id="splash-screen">
+    <div class="aura-container">
+        <div class="aura-glow"></div>
+        <div class="splash-text">AURA</div>
+        <div class="splash-subtext">Focus & Execute</div>
+    </div>
+</div>
+
+<div id="custom-toast">Message here</div>
+
+<div class="container">
+    <div class="top-bar">
+        <div class="brand-group">
+            <h3 style="margin:0; color:#000000; font-size: 17px; font-weight:900;">AURA</h3>
+            <div class="profile-pill" onclick="openProfileModal()" title="Profile & Sync">
+                <span class="sync-dot" id="syncDot"></span>
+                <span id="profileNameBadge">👤 Profile / Login</span>
             </div>
-            
-            <div class="p-6 md:p-8 grid grid-cols-1 md:grid-cols-2 gap-8">
-                <!-- Left Column -->
-                <div class="space-y-4">
-                    <label class="block text-sm font-bold text-gray-700 uppercase tracking-wider">Source Material</label>
-                    
-                    <div id="error-msg" class="hidden bg-red-50 text-red-700 p-3 rounded-xl border border-red-200 text-sm font-semibold items-start gap-2 animate-pulse">
-                        <i class="ph-fill ph-x-circle text-lg mt-0.5 shrink-0"></i> <span id="error-text"></span>
-                    </div>
+        </div>
+        <div style="display: flex; gap: 5px;">
+            <select id="monthSelect" onchange="initCalendar()" style="border:none; font-weight:bold; background:none; font-size: 13px; text-align: right;">
+                <option>January</option><option>February</option><option>March</option>
+                <option>April</option><option>May</option><option>June</option>
+                <option>July</option><option>August</option><option>September</option>
+                <option>October</option><option>November</option><option>December</option>
+            </select>
+            <select id="yearSelect" onchange="initCalendar()" style="border:none; font-weight:bold; background:none; font-size: 13px;"></select>
+        </div>
+    </div>
 
-                    <textarea id="source-text" class="w-full h-40 p-4 rounded-2xl border border-gray-200 bg-white/70 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 shadow-inner resize-none text-gray-800 placeholder-gray-400 transition-all" placeholder="Paste notes, article, or syllabus here..."></textarea>
-                    
-                    <div class="flex items-center justify-center w-full relative">
-                        <label id="file-upload-label" class="w-full flex flex-col items-center px-4 py-6 rounded-2xl border-2 border-dashed cursor-pointer transition-all bg-white/70 text-blue-600 border-blue-200 hover:bg-blue-50">
-                            <i id="file-icon" class="ph ph-cloud-arrow-up text-3xl"></i>
-                            <span id="file-name" class="mt-2 text-xs font-bold uppercase truncate max-w-[200px]">Upload PDF Document</span>
-                            <input type="file" id="pdf-upload" class="hidden" accept=".pdf" />
-                        </label>
-                        <button id="remove-file-btn" class="hidden absolute top-2 right-2 text-red-500 hover:bg-red-100 p-2 rounded-full transition-colors">
-                            <i class="ph ph-trash text-lg"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Right Column -->
-                <div class="space-y-5">
-                    <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Difficulty</label>
-                        <div class="grid grid-cols-3 gap-2" id="difficulty-btns">
-                            <button data-level="Easy" class="diff-btn py-2 rounded-xl text-xs font-bold transition-all bg-white/70 text-gray-700 hover:bg-white border border-gray-200 shadow-sm">Easy</button>
-                            <button data-level="Intermediate" class="diff-btn py-2 rounded-xl text-xs font-bold transition-all bg-blue-600 text-white shadow-md">Intermediate</button>
-                            <button data-level="Hard" class="diff-btn py-2 rounded-xl text-xs font-bold transition-all bg-white/70 text-gray-700 hover:bg-white border border-gray-200 shadow-sm">Hard</button>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Questions</label>
-                            <input type="number" id="question-count" min="1" max="200" value="25" class="w-full p-3 rounded-xl border border-gray-200 bg-white/70 focus:ring-2 focus:ring-blue-500 text-gray-800 font-medium">
-                            <p id="token-warning" class="hidden text-[10px] text-orange-600 mt-1 flex items-center gap-1 font-semibold leading-tight">
-                                <i class="ph-fill ph-warning"></i> May hit API limits
-                            </p>
-                        </div>
-                        <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wider">Time (Mins)</label>
-                            <input type="number" id="time-limit" min="1" max="300" value="30" class="w-full p-3 rounded-xl border border-gray-200 bg-white/70 focus:ring-2 focus:ring-blue-500 text-gray-800 font-medium">
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-bold text-gray-700 mb-2 uppercase flex items-center gap-2 tracking-wider">
-                           <i class="ph-fill ph-key"></i> API Key (Optional)
-                        </label>
-                        <input type="password" id="api-key" class="w-full p-3 rounded-xl border border-gray-200 bg-white/70 focus:ring-2 focus:ring-blue-500 text-gray-800" placeholder="System key used if empty">
-                    </div>
-
-                    <button id="start-btn" class="w-full py-4 mt-2 bg-gradient-to-r from-blue-600 to-indigo-700 hover:from-blue-700 hover:to-indigo-800 text-white rounded-2xl font-bold text-lg shadow-xl shadow-blue-200 transition-all transform hover:-translate-y-1 flex items-center justify-center gap-2">
-                        Start Examination <i class="ph-bold ph-caret-right text-xl"></i>
-                    </button>
-                </div>
+    <div class="achievement-container">
+        <div class="ach-title">🏆 ACHIEVEMENT BOX 🏆</div>
+        <div class="ach-grid">
+            <div class="ach-section">
+                <div class="ach-label">Weighted Progress</div>
+                <div id="dailyPercentText" class="ach-value">0%</div>
+                <div id="dailyMedal" class="medal-badge">No Medal</div>
+            </div>
+            <div class="ach-section">
+                <div class="ach-label">Month Progress</div>
+                <div id="monthlyPercentText" class="ach-value">0%</div>
+                <div id="monthlyMedal" class="medal-badge">No Rank</div>
+            </div>
+            <div class="ach-section">
+                <div class="ach-label">Current Streak</div>
+                <div id="streakDaysText" class="ach-value">0d</div>
+                <div id="streakBadge" class="medal-badge">Start Today</div>
             </div>
         </div>
     </div>
 
-    <!-- VIEW 2: GENERATING -->
-    <div id="generating-view" class="view-section min-h-screen bg-[#1e293b] flex-col items-center justify-center text-white">
-        <i class="ph ph-spinner text-6xl text-blue-400 mb-6 animate-spin-slow"></i>
-        <p class="text-xl font-medium tracking-widest animate-pulse">GENERATING TEST PAPER...</p>
-        <p class="text-sm text-slate-400 mt-4 max-w-md text-center">Creating questions based on your material. This may take a moment.</p>
-    </div>
+    <div class="calendar-nav" id="datePicker"></div>
 
-    <!-- VIEW 3: EXAM (SSC PATTERN) -->
-    <div id="exam-view" class="view-section min-h-screen bg-gray-200 flex-col font-sans select-none overflow-hidden h-screen">
-        <!-- Top Header -->
-        <header class="bg-white h-16 flex items-center justify-between border-b-4 border-blue-700 shrink-0 shadow-sm relative z-20">
-            <div class="px-4 sm:px-6 font-black text-xl sm:text-2xl text-blue-800 tracking-wider">
-                EDU<span class="text-gray-700">QUITY</span> <span class="text-sm font-bold text-gray-500 ml-2 hidden sm:inline">| ASSESSMENT PORTAL</span>
-            </div>
-            <div class="flex h-full">
-                <div class="hidden sm:flex flex-col justify-center px-6 border-l border-gray-200 bg-gray-50">
-                    <span class="text-xs text-gray-500 font-bold">Time Left:</span>
-                    <span id="timer-desktop" class="font-mono text-xl font-bold text-red-600">00:00</span>
-                </div>
-                <div class="flex items-center px-4 border-l border-gray-200 bg-[#e2f0fb]">
-                    <div class="w-10 h-10 bg-white border-2 border-gray-300 rounded overflow-hidden mr-3 flex items-center justify-center shrink-0">
-                        <i class="ph-fill ph-user text-3xl text-gray-400 mt-2"></i>
-                    </div>
-                    <div class="text-left hidden sm:block">
-                        <p class="text-xs font-bold text-gray-800 uppercase leading-tight">CANDIDATE_NAME</p>
-                        <p class="text-[10px] text-gray-600 uppercase font-semibold">Subject: General Test</p>
-                    </div>
-                </div>
-            </div>
-        </header>
-
-        <div class="flex flex-1 overflow-hidden relative">
-            <!-- Main Question Area -->
-            <main class="flex-1 flex flex-col bg-white h-full border-r border-gray-300">
-                <!-- Subject Tabs -->
-                <div class="bg-[#4aa0e6] px-2 pt-2 flex gap-1 shrink-0">
-                    <div class="bg-white text-blue-800 font-bold text-sm px-4 py-2 rounded-t-md">
-                        General Section
-                    </div>
-                </div>
-
-                <!-- Question Header -->
-                <div class="px-4 py-2 bg-gray-100 border-b border-gray-300 flex justify-between items-center shrink-0">
-                    <span id="q-number-header" class="text-base font-bold text-gray-800">Question No. 1</span>
-                    <div class="flex gap-4 items-center">
-                        <div id="timer-mobile" class="sm:hidden font-mono text-base font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded border border-red-200">00:00</div>
-                        <i class="ph-bold ph-info text-xl text-[#4aa0e6] cursor-pointer hover:opacity-80"></i>
-                    </div>
-                </div>
-
-                <!-- Question Content -->
-                <div class="p-4 sm:p-6 flex-1 overflow-y-auto">
-                    <div class="max-w-4xl">
-                        <p id="q-text" class="text-base sm:text-lg text-gray-900 mb-8 font-semibold leading-relaxed border-b border-gray-100 pb-4 whitespace-pre-wrap"></p>
-                        <div id="q-options" class="space-y-3">
-                            <!-- Options injected here -->
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Bottom Controls -->
-                <footer class="bg-white border-t border-gray-300 p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 shrink-0 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] z-10">
-                    <div class="flex gap-2 sm:gap-3 w-full sm:w-auto">
-                        <button id="btn-mark" class="flex-1 sm:flex-none px-3 sm:px-5 py-2 border border-gray-400 bg-white text-gray-800 rounded font-bold text-xs sm:text-sm hover:bg-gray-100 transition-colors whitespace-nowrap">
-                            Mark for Review & Next
-                        </button>
-                        <button id="btn-clear" class="flex-1 sm:flex-none px-3 sm:px-5 py-2 border border-gray-400 bg-white text-gray-800 rounded font-bold text-xs sm:text-sm hover:bg-gray-100 transition-colors whitespace-nowrap">
-                            Clear Response
-                        </button>
-                    </div>
-                    <div class="flex gap-2 sm:gap-3 w-full sm:w-auto mt-2 sm:mt-0">
-                        <button id="btn-prev" class="flex-1 sm:flex-none px-4 sm:px-6 py-2 border font-bold rounded text-xs sm:text-sm transition-colors bg-gray-200 text-gray-800 border-gray-400 hover:bg-gray-300">
-                            Previous
-                        </button>
-                        <button id="btn-save" class="flex-1 sm:flex-none px-6 sm:px-8 py-2 bg-[#2eaa31] border border-[#238b25] text-white font-bold rounded text-xs sm:text-sm hover:bg-green-700 transition-colors whitespace-nowrap">
-                            Save & Next
-                        </button>
-                    </div>
-                </footer>
-            </main>
-
-            <!-- Right Palette Area -->
-            <aside id="palette-sidebar" class="w-[320px] bg-[#e2f0fb] flex-col absolute xl:relative right-0 h-full transform translate-x-full xl:translate-x-0 transition-transform duration-300 z-30 shrink-0 shadow-2xl xl:shadow-none flex">
-                
-                <!-- Mobile Palette Toggle -->
-                <button id="btn-toggle-palette" class="xl:hidden absolute -left-12 top-2 bg-[#4aa0e6] text-white p-2 rounded-l-md shadow-md">
-                    <i class="ph-bold ph-squares-four text-2xl"></i>
-                </button>
-
-                <!-- Candidate Photo Block -->
-                <div class="bg-white p-2 border-b border-gray-300 flex items-center justify-center h-[140px] shrink-0 shadow-sm">
-                    <div class="w-[100px] h-[120px] bg-gray-100 border border-gray-300 flex flex-col items-center justify-center text-gray-400">
-                        <i class="ph-fill ph-user text-4xl mb-2"></i>
-                        <span class="text-[10px] font-bold">PROFILE</span>
-                    </div>
-                </div>
-
-                <!-- Color Legend -->
-                <div class="bg-white p-3 border-b border-gray-300 shrink-0">
-                    <div class="grid grid-cols-2 gap-x-1 gap-y-3 text-[11px] font-bold text-gray-700">
-                        <div class="flex items-center gap-2">
-                            <div id="stat-ans" class="w-7 h-7 bg-[#2eaa31] rounded-t-md rounded-b-sm text-white flex items-center justify-center font-bold text-[12px] shadow-sm">0</div> Answered
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div id="stat-notans" class="w-7 h-7 bg-[#dc2626] rounded-t-md rounded-b-sm text-white flex items-center justify-center font-bold text-[12px] shadow-sm">0</div> Not Answered
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div id="stat-notvis" class="w-7 h-7 bg-white border border-gray-300 rounded text-gray-500 flex items-center justify-center font-bold text-[12px]">0</div> Not Visited
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <div id="stat-marked" class="w-7 h-7 bg-[#9333ea] rounded-full text-white flex items-center justify-center font-bold text-[12px] shadow-sm">0</div> Marked for Review
-                        </div>
-                        <div class="flex items-start gap-2 col-span-2 mt-1">
-                            <div class="w-7 h-7 bg-[#9333ea] rounded-full relative shrink-0 shadow-sm flex items-center justify-center text-white font-bold text-[12px]">
-                                <span id="stat-ansmarked">0</span>
-                                <div class="w-2.5 h-2.5 bg-[#2eaa31] rounded-full absolute bottom-0 right-0 border border-white"></div>
-                            </div> 
-                            <span class="leading-tight">Answered & Marked for Review (considered for evaluation)</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Question Palette Header -->
-                <div class="bg-[#4aa0e6] text-white font-bold text-sm px-3 py-2 shrink-0 flex justify-between">
-                    <span>General Section</span>
-                    <button id="btn-close-palette" class="xl:hidden hover:text-gray-200"><i class="ph-bold ph-x"></i></button>
-                </div>
-
-                <!-- Question Palette Grid -->
-                <div class="p-3 bg-[#e2f0fb] flex-1 overflow-y-auto">
-                    <h3 class="text-xs font-bold text-gray-700 mb-3">Choose a Question</h3>
-                    <div id="palette-grid" class="grid grid-cols-5 gap-2">
-                        <!-- Palette buttons injected here -->
-                    </div>
-                </div>
-
-                <!-- Final Submit Button -->
-                <div class="p-3 border-t border-gray-300 bg-[#e2f0fb] shrink-0">
-                    <button id="btn-submit" class="w-full py-3 bg-white text-gray-800 border-2 border-gray-400 font-bold rounded text-sm hover:bg-gray-100 transition-colors shadow-sm">
-                        Submit Examination
-                    </button>
-                </div>
-            </aside>
-            
-            <!-- Mobile Overlay for palette -->
-            <div id="palette-overlay" class="hidden xl:hidden fixed inset-0 bg-black/50 z-20"></div>
-
+    <div class="card">
+        <div style="text-align:left; font-weight:bold; color:#AAA; font-size:10px; margin-bottom:8px;">MONTHLY PERFORMANCE (%)</div>
+        <div class="chart-container">
+            <canvas id="habitChart"></canvas>
         </div>
     </div>
 
-    <!-- VIEW 4: RESULTS -->
-    <div id="results-view" class="view-section min-h-screen bg-slate-50 items-center justify-center p-4">
-        <div class="bg-white max-w-3xl w-full rounded-2xl shadow-2xl p-8 sm:p-12 text-center border border-gray-200">
-            <div class="inline-block p-4 bg-green-50 text-green-600 rounded-full mb-6 ring-4 ring-green-100">
-                <i class="ph-fill ph-check-circle text-6xl"></i>
-            </div>
-            <h2 class="text-3xl font-black text-gray-800 mb-2">Examination Completed</h2>
-            <p class="text-gray-500 mb-8 font-medium">Eduquity Pattern CBT Assessment</p>
-            
-            <div class="grid grid-cols-2 gap-4 mb-8">
-                <div class="p-6 bg-[#4aa0e6] text-white rounded-xl shadow-md border border-blue-400">
-                    <p class="text-sm opacity-90 uppercase tracking-wider font-bold mb-1">Percentage</p>
-                    <p id="res-percent" class="text-4xl sm:text-5xl font-black">0%</p>
-                </div>
-                <div class="p-6 bg-slate-800 text-white rounded-xl shadow-md border border-slate-700">
-                    <p class="text-sm opacity-90 uppercase tracking-wider font-bold mb-1">Score</p>
-                    <p class="text-4xl sm:text-5xl font-black"><span id="res-score">0</span><span class="text-2xl text-slate-400" id="res-total">/0</span></p>
-                </div>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-10 text-sm font-semibold text-gray-700">
-                <div class="bg-green-50 p-3 rounded-lg border border-green-100 flex flex-col items-center">
-                    <span id="res-correct" class="text-green-600 font-bold block text-2xl">0</span> 
-                    <span class="text-gray-600">Correct</span>
-                </div>
-                <div class="bg-red-50 p-3 rounded-lg border border-red-100 flex flex-col items-center">
-                    <span id="res-incorrect" class="text-red-600 font-bold block text-2xl">0</span> 
-                    <span class="text-gray-600">Incorrect</span>
-                </div>
-                <div class="bg-gray-100 p-3 rounded-lg border border-gray-200 flex flex-col items-center">
-                    <span id="res-unanswered" class="text-gray-600 font-bold block text-2xl">0</span> 
-                    <span class="text-gray-600">Unanswered</span>
-                </div>
-                <div class="bg-purple-50 p-3 rounded-lg border border-purple-100 flex flex-col items-center">
-                    <span id="res-marked" class="text-purple-600 font-bold block text-2xl">0</span> 
-                    <span class="text-gray-600">Marked</span>
-                </div>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-4">
-                <button id="btn-go-review" class="flex-1 py-4 bg-blue-600 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-700 transition-colors shadow-lg shadow-blue-200">
-                    <i class="ph-bold ph-eye text-xl"></i> Review Answers
-                </button>
-                <button id="btn-restart" class="flex-1 py-4 bg-white text-gray-800 border-2 border-gray-200 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-gray-50 transition-colors shadow-sm">
-                    <i class="ph-bold ph-arrow-counter-clockwise text-xl"></i> Create New Assessment
-                </button>
-            </div>
+    <div class="hm-card">
+        <div class="hm-title">📅 MONTHLY HEATMAP</div>
+        <div class="hm-grid" id="heatmapGrid"></div>
+        <div class="hm-legend">
+            Less 
+            <div class="hm-legend-box hm-lvl-0" style="background:#F3F1EC"></div>
+            <div class="hm-legend-box hm-lvl-1"></div>
+            <div class="hm-legend-box hm-lvl-2"></div>
+            <div class="hm-legend-box hm-lvl-3"></div>
+            <div class="hm-legend-box hm-lvl-4"></div>
+            More
+        </div>
+    </div>
+    
+    <div class="hm-stats-card">
+        <div class="hm-stat">
+            <div class="hm-stat-val" id="hm-avg">0%</div>
+            <div class="hm-stat-lbl">AVG SCORE</div>
+        </div>
+        <div class="hm-stat">
+            <div class="hm-stat-val" id="hm-active">0</div>
+            <div class="hm-stat-lbl">ACTIVE DAYS</div>
+        </div>
+        <div class="hm-stat">
+            <div class="hm-stat-val" id="hm-best">0%</div>
+            <div class="hm-stat-lbl">BEST DAY</div>
+        </div>
+        <div class="hm-stat">
+            <div class="hm-stat-val" id="hm-tasks">0</div>
+            <div class="hm-stat-lbl">TASKS DONE</div>
         </div>
     </div>
 
-    <!-- VIEW 5: REVIEW -->
-    <div id="review-view" class="view-section min-h-screen bg-gray-100 flex-col">
-        <header class="bg-white border-b shadow-sm sticky top-0 z-20 px-4 sm:px-6 py-4 flex items-center justify-between">
-            <div class="flex items-center gap-4">
-                <button id="btn-back-results" class="p-2 hover:bg-gray-100 rounded-full transition-colors text-gray-600">
-                    <i class="ph-bold ph-arrow-left text-2xl"></i>
-                </button>
-                <h1 class="text-xl font-black text-gray-800">Review Assessment</h1>
-            </div>
-            <div id="review-score-badge" class="bg-blue-50 text-blue-800 px-4 py-2 rounded-lg font-bold text-sm border border-blue-200">
-                Score: 0 / 0
-            </div>
-        </header>
-
-        <main class="flex-1 overflow-y-auto p-4 sm:p-8">
-            <div id="review-container" class="max-w-4xl mx-auto space-y-6">
-                <!-- Review items injected here -->
-            </div>
-        </main>
+    <div class="habit-container">
+        <div class="habit-header">
+            <span id="listTitle">DAILY TASKS</span>
+            <button class="copy-prev-btn" onclick="copyPreviousDayTasks()" title="Copy yesterday's tasks to today">🔁 Copy Yesterday</button>
+        </div>
+        <div id="habitList"></div>
     </div>
 
-    <script>
-        // --- STATE VARIABLES ---
-        let currentDifficulty = 'Intermediate';
-        let pdfBase64 = null;
-        let pdfFilename = '';
+    <div class="input-group">
+        <input type="text" id="habitInput" placeholder="New task..." onkeydown="if(event.key==='Enter') addHabit()">
+        <input type="number" id="ptsInput" placeholder="Pts" min="0" max="10" step="0.1" value="1" onkeydown="if(event.key==='Enter') addHabit()">
+        <button onclick="addHabit()">ADD</button>
+    </div>
+
+    <div class="card" style="text-align:left; padding: 10px;">
+        <div style="font-weight:800; color:#AAA; font-size:10px;">DAILY JOURNAL</div>
+        <textarea id="dayNote" style="width:100%; border:none; margin-top:5px; font-size:14px; outline:none; min-height: 50px;" placeholder="How was your day?" oninput="saveNote()"></textarea>
+    </div>
+
+    <div style="display:flex; gap:8px; justify-content:center; margin-bottom: 5px; margin-top: 10px;">
+        <button onclick="openExportMenu()" style="padding:10px 15px; border-radius:10px; border:1px solid #EEE; background:white; font-size:12px; font-weight: bold; color: #444; flex:1;">💾 Save & Export</button>
+        <button onclick="openRestore()" style="padding:10px 15px; border-radius:10px; border:1px solid #EEE; background:white; font-size:12px; font-weight: bold; color: #444; flex:1;">📥 Restore</button>
+    </div>
+
+    <button class="history-toggle-btn" id="toggleBtn" onclick="toggleHistory()">📊 View Performance History</button>
+    
+    <div class="history-container" id="historyBox">
+        <div class="history-title" id="historyHeader">MONTHLY TASK PERFORMANCE (%)</div>
+        <div id="historyList"></div>
+    </div>
+
+    <div class="dev-sig">Developed by pritam</div>
+</div>
+
+<!-- PROFILE & LOGIN MODAL -->
+<div id="profileModal" class="modal" onclick="closeOnBackdrop(event, 'profileModal', closeProfileModal)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <h4 id="profileModalTitle">👤 Aura Profile</h4>
+
+        <!-- LOGGED OUT VIEW -->
+        <div id="authLoggedOutView">
+            <div class="auth-tabs">
+                <button class="auth-tab active" id="tabLogin" onclick="switchAuthMode('login')">Sign In</button>
+                <button class="auth-tab" id="tabSignup" onclick="switchAuthMode('signup')">Create Profile</button>
+                <button class="auth-tab" id="tabCloudSetup" onclick="switchAuthMode('cloud')">☁️ Cloud Key</button>
+            </div>
+
+            <div id="authErrorBox" class="auth-error"></div>
+
+            <!-- LOGIN / SIGNUP FORM -->
+            <div id="authCredentialsForm">
+                <p class="auth-note" id="authSubtitle">Sign in with your username and password.</p>
+                <input type="text" id="authDisplayName" class="modal-input" placeholder="Your Name (e.g. Pritam)" style="display:none;">
+                <input type="text" id="authUsername" class="modal-input" placeholder="Username (min 3 chars)" autocomplete="username">
+                <input type="password" id="authPassword" class="modal-input" placeholder="Password (min 4 chars)" autocomplete="current-password" onkeydown="if(event.key==='Enter') handleAuthSubmit()">
+                <div class="modal-btns">
+                    <button class="btn-cancel" onclick="closeProfileModal()">Cancel</button>
+                    <button class="btn-confirm" id="authSubmitBtn" onclick="handleAuthSubmit()">Sign In</button>
+                </div>
+            </div>
+
+            <!-- OPTIONAL FIREBASE CLOUD CONFIG SETUP -->
+            <div id="cloudConfigForm" style="display:none; text-align:left;">
+                <p class="auth-note" style="text-align:center;">Optional: Paste your Firebase Web Config JSON below to sync profiles across multiple devices.</p>
+                <textarea id="firebaseJsonInput" style="width:100%; height:95px; border-radius:10px; border:1px solid #DDD; padding:8px; font-size:11px; font-family:monospace; box-sizing:border-box; margin-bottom:10px;" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+                <div class="modal-btns">
+                    <button class="btn-cancel" onclick="switchAuthMode('login')">Back</button>
+                    <button class="btn-confirm" onclick="saveFirebaseConfigFromUI()">Save Cloud Key</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- LOGGED IN VIEW -->
+        <div id="authLoggedInView" style="display:none;">
+            <div class="profile-stats-box">
+                <div class="profile-stats-row"><span>Display Name</span><strong id="profDispName">-</strong></div>
+                <div class="profile-stats-row"><span>Username</span><strong id="profUserHandle">-</strong></div>
+                <div class="profile-stats-row"><span>Sync Mode</span><strong id="profSyncState" style="color:#2E7D32;">Active</strong></div>
+                <div class="profile-stats-row"><span>Tracked Days</span><strong id="profTotalDays">0</strong></div>
+            </div>
+            <div class="modal-btns" style="margin-bottom:8px;">
+                <button class="btn-confirm" onclick="forceCloudSync()">🔄 Sync Now</button>
+                <button class="btn-danger" onclick="handleLogout()">Log Out</button>
+            </div>
+            <p onclick="closeProfileModal()" style="margin:8px 0 0 0; cursor:pointer; color:#AAA; font-size:11px;">Close</p>
+        </div>
+    </div>
+</div>
+
+<!-- EXPORT BOTTOM SHEET -->
+<div id="exportMenuModal" class="modal bottom-modal" onclick="closeOnBackdrop(event, 'exportMenuModal', closeExportMenu)">
+    <div class="bottom-sheet-content" onclick="event.stopPropagation()">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+            <div class="sheet-title">💾 Save & Export</div>
+            <div class="close-sheet" onclick="closeExportMenu()">×</div>
+        </div>
+        <p class="sheet-subtitle">Choose how to save your data.</p>
         
-        let questions = [];
-        let currentQuestionIdx = 0;
-        let answers = {}; // { index: optionString }
-        let markedForReview = {}; // { index: boolean }
-        let visited = { 0: true }; // { index: boolean }
-        let score = 0;
-        let timerSeconds = 0;
-        let timerInterval = null;
+        <div class="export-option" onclick="shareDataViaApp()">
+            <div class="opt-icon">📤</div>
+            <div class="opt-text">
+                <div class="opt-title">Share Data</div>
+                <div class="opt-desc">Share via WhatsApp, Email, Notes...</div>
+            </div>
+        </div>
 
-        // --- DOM ELEMENTS ---
-        const views = {
-            setup: document.getElementById('setup-view'),
-            generating: document.getElementById('generating-view'),
-            exam: document.getElementById('exam-view'),
-            results: document.getElementById('results-view'),
-            review: document.getElementById('review-view')
-        };
+        <div class="export-option" onclick="downloadJSONFile()">
+            <div class="opt-icon">📄</div>
+            <div class="opt-text">
+                <div class="opt-title">Download JSON File</div>
+                <div class="opt-desc">Save backup file to device</div>
+            </div>
+        </div>
 
-        const els = {
-            sourceText: document.getElementById('source-text'),
-            pdfUpload: document.getElementById('pdf-upload'),
-            fileUploadLabel: document.getElementById('file-upload-label'),
-            fileIcon: document.getElementById('file-icon'),
-            fileName: document.getElementById('file-name'),
-            removeFileBtn: document.getElementById('remove-file-btn'),
-            diffBtns: document.querySelectorAll('.diff-btn'),
-            questionCount: document.getElementById('question-count'),
-            tokenWarning: document.getElementById('token-warning'),
-            timeLimit: document.getElementById('time-limit'),
-            apiKey: document.getElementById('api-key'),
-            startBtn: document.getElementById('start-btn'),
-            errorMsg: document.getElementById('error-msg'),
-            errorText: document.getElementById('error-text')
-        };
+        <div class="export-option" onclick="exportTextReport()">
+            <div class="opt-icon">📝</div>
+            <div class="opt-text">
+                <div class="opt-title">Export Text Report</div>
+                <div class="opt-desc">Human-readable summary</div>
+            </div>
+        </div>
 
-        const examEls = {
-            qHeader: document.getElementById('q-number-header'),
-            qText: document.getElementById('q-text'),
-            qOptions: document.getElementById('q-options'),
-            timerDesktop: document.getElementById('timer-desktop'),
-            timerMobile: document.getElementById('timer-mobile'),
-            paletteGrid: document.getElementById('palette-grid'),
-            btnMark: document.getElementById('btn-mark'),
-            btnClear: document.getElementById('btn-clear'),
-            btnPrev: document.getElementById('btn-prev'),
-            btnSave: document.getElementById('btn-save'),
-            btnSubmit: document.getElementById('btn-submit'),
-            paletteSidebar: document.getElementById('palette-sidebar'),
-            paletteOverlay: document.getElementById('palette-overlay'),
-            btnTogglePalette: document.getElementById('btn-toggle-palette'),
-            btnClosePalette: document.getElementById('btn-close-palette'),
-            // Stats
-            stAns: document.getElementById('stat-ans'),
-            stNotAns: document.getElementById('stat-notans'),
-            stNotVis: document.getElementById('stat-notvis'),
-            stMarked: document.getElementById('stat-marked'),
-            stAnsMarked: document.getElementById('stat-ansmarked')
-        };
+        <div class="export-option" onclick="triggerOldGenerateCode()">
+            <div class="opt-icon">🔑</div>
+            <div class="opt-text">
+                <div class="opt-title">Generate Backup Code</div>
+                <div class="opt-desc">Copy a code string manually</div>
+            </div>
+        </div>
+    </div>
+</div>
 
-        // --- NAVIGATION HELPER ---
-        function switchView(viewName) {
-            Object.values(views).forEach(v => v.classList.remove('active'));
-            views[viewName].classList.add('active');
+<!-- BACKUP / RESTORE MODAL -->
+<div id="dataModal" class="modal"><div class="modal-content">
+    <h4 id="modalTitle">Data</h4>
+    <textarea id="dataArea" style="width:100%; height:100px; margin-bottom:10px; padding:10px; border-radius:10px; border:1px solid #EEE;" placeholder="Paste backup code here..."></textarea>
+    
+    <div id="fileUploadContainer" style="margin-bottom:15px; text-align:left; display:none;">
+        <label style="font-size:12px; font-weight:bold; color:#555;">Or upload JSON file:</label>
+        <input type="file" id="fileInput" accept=".json" style="width:100%; font-size:12px; margin-top:5px; padding:8px; border:1px solid #EEE; border-radius:8px;">
+    </div>
+
+    <button onclick="processData()" id="modalBtn" style="width:100%; padding:10px; background:var(--primary); color:white; border:none; border-radius:8px; font-weight:bold;">Action</button>
+    <p onclick="closeModal()" style="margin-top:10px; cursor:pointer; color:#AAA; font-size:11px;">Cancel</p>
+</div></div>
+
+<!-- EDIT TASK MODAL -->
+<div id="editModal" class="modal">
+    <div class="modal-content">
+        <h4>Correction</h4>
+        <input type="text" id="editInput" class="modal-input" placeholder="Task name">
+        <input type="number" id="editPtsInput" class="modal-input" placeholder="Points" min="0" max="10" step="0.1">
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="closeEditModal()">Cancel</button>
+            <button class="btn-confirm" id="saveEditBtn">Save</button>
+        </div>
+    </div>
+</div>
+
+<!-- GRADE TASK MODAL -->
+<div id="gradeModal" class="modal">
+    <div class="modal-content">
+        <h4>Score Task</h4>
+        <p id="gradeModalText" style="font-size:13px; color:#666; margin-top:-5px; margin-bottom:15px;"></p>
+        <input type="number" id="gradePtsInput" class="modal-input" placeholder="Points earned" min="0" step="0.1">
+        <div class="modal-btns">
+            <button class="btn-cancel" onclick="cancelGrade()">Cancel</button>
+            <button class="btn-confirm" onclick="saveGrade()">Score</button>
+        </div>
+    </div>
+</div>
+
+<!-- HYBRID AUTH & CLOUD SYNC ENGINE (Firebase v11.6.0 + Instant Local Profile Fallback) -->
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import {
+        getAuth,
+        createUserWithEmailAndPassword,
+        signInWithEmailAndPassword,
+        signOut,
+        onAuthStateChanged,
+        updateProfile
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+        getFirestore,
+        doc,
+        setDoc,
+        onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+
+    // Optional: Hardcode your Firebase config here OR paste it inside the "Cloud Key" tab in the app UI
+    const DEFAULT_FIREBASE_CONFIG = {
+        apiKey: "YOUR_API_KEY",
+        authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+        projectId: "YOUR_PROJECT_ID",
+        storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+        messagingSenderId: "YOUR_SENDER_ID",
+        appId: "YOUR_APP_ID"
+    };
+
+    function getActiveFirebaseConfig() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('Aura_Firebase_Config') || 'null');
+            if (saved && saved.apiKey && saved.apiKey !== "YOUR_API_KEY") return saved;
+        } catch (e) {}
+        if (DEFAULT_FIREBASE_CONFIG.apiKey && DEFAULT_FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY") {
+            return DEFAULT_FIREBASE_CONFIG;
         }
+        return null;
+    }
 
-        function showError(msg) {
-            if (!msg) {
-                els.errorMsg.classList.add('hidden');
-                els.errorMsg.classList.remove('flex');
-            } else {
-                els.errorText.innerText = msg;
-                els.errorMsg.classList.remove('hidden');
-                els.errorMsg.classList.add('flex');
-            }
+    const activeConfig = getActiveFirebaseConfig();
+    let auth = null;
+    let db = null;
+    let currentCloudUser = null;
+    let unsubscribeSnapshot = null;
+    let isApplyingRemoteUpdate = false;
+    let syncTimeout = null;
+
+    // --- LOCAL MULTI-PROFILE STORAGE (Works 100% offline with zero setup) ---
+    function getLocalUsers() {
+        return JSON.parse(localStorage.getItem('Aura_Local_Users') || '{}');
+    }
+    function saveLocalUsers(users) {
+        localStorage.setItem('Aura_Local_Users', JSON.stringify(users));
+    }
+    function getActiveLocalSession() {
+        return localStorage.getItem('Aura_Active_Local_User') || '';
+    }
+
+    function setSyncIndicator(state, label) {
+        const dot = document.getElementById('syncDot');
+        const stateText = document.getElementById('profSyncState');
+        if (dot) {
+            dot.className = 'sync-dot ' + (state === 'online' ? 'online' : state === 'local' ? 'local' : state === 'syncing' ? 'syncing' : '');
         }
+        if (stateText && label) stateText.innerText = label;
+    }
 
-        // --- SETUP LOGIC ---
-        
-        // Difficulty Selection
-        els.diffBtns.forEach(btn => {
-            btn.addEventListener('click', (e) => {
-                currentDifficulty = e.target.dataset.level;
-                els.diffBtns.forEach(b => {
-                    if(b.dataset.level === currentDifficulty) {
-                        b.className = "diff-btn py-2 rounded-xl text-xs font-bold transition-all bg-blue-600 text-white shadow-md";
-                    } else {
-                        b.className = "diff-btn py-2 rounded-xl text-xs font-bold transition-all bg-white/70 text-gray-700 hover:bg-white border border-gray-200 shadow-sm";
-                    }
-                });
-            });
-        });
+    function updateProfileUI(loggedIn, username = '', displayName = '', isCloud = false) {
+        const badge = document.getElementById('profileNameBadge');
+        const outView = document.getElementById('authLoggedOutView');
+        const inView = document.getElementById('authLoggedInView');
+        if (loggedIn) {
+            badge.innerText = `@${username}`;
+            setSyncIndicator(isCloud ? 'online' : 'local', isCloud ? '☁️ Cloud Synced' : '📱 Device Profile');
+            outView.style.display = 'none';
+            inView.style.display = 'block';
+            document.getElementById('profDispName').innerText = displayName || username;
+            document.getElementById('profUserHandle').innerText = `@${username}`;
+            document.getElementById('profTotalDays').innerText = Object.keys(window.allData || {}).length;
+        } else {
+            badge.innerText = '👤 Profile / Login';
+            setSyncIndicator('offline', 'Not Signed In');
+            outView.style.display = 'block';
+            inView.style.display = 'none';
+        }
+    }
 
-        // Question Count Warning
-        els.questionCount.addEventListener('input', (e) => {
-            if(parseInt(e.target.value) > 50) {
-                els.tokenWarning.classList.remove('hidden');
-            } else {
-                els.tokenWarning.classList.add('hidden');
-            }
-        });
+    // Initialize Firebase if configured; otherwise restore active local profile
+    if (activeConfig) {
+        try {
+            const app = initializeApp(activeConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
 
-        // PDF Upload
-        els.pdfUpload.addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (!file) return;
-            if (file.type !== "application/pdf") {
-                showError("Please upload a valid PDF file.");
-                return;
-            }
-            showError("");
-            pdfFilename = file.name;
-            const reader = new FileReader();
-            reader.onloadend = (ev) => {
-                pdfBase64 = ev.target.result.split(',')[1];
-                
-                // Update UI
-                els.fileUploadLabel.classList.remove('bg-white/70', 'text-blue-600', 'border-blue-200', 'hover:bg-blue-50');
-                els.fileUploadLabel.classList.add('bg-blue-50', 'border-blue-400', 'text-blue-700');
-                els.fileIcon.className = "ph-fill ph-file-text text-3xl";
-                els.fileName.innerText = pdfFilename;
-                els.removeFileBtn.classList.remove('hidden');
-            };
-            reader.readAsDataURL(file);
-        });
-
-        els.removeFileBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            pdfBase64 = null;
-            pdfFilename = '';
-            els.pdfUpload.value = '';
-            
-            // Reset UI
-            els.fileUploadLabel.classList.add('bg-white/70', 'text-blue-600', 'border-blue-200', 'hover:bg-blue-50');
-            els.fileUploadLabel.classList.remove('bg-blue-50', 'border-blue-400', 'text-blue-700');
-            els.fileIcon.className = "ph ph-cloud-arrow-up text-3xl";
-            els.fileName.innerText = "Upload PDF Document";
-            els.removeFileBtn.classList.add('hidden');
-        });
-
-        // Generate AI Questions
-        els.startBtn.addEventListener('click', async () => {
-            const textContent = els.sourceText.value.trim();
-            const qCount = parseInt(els.questionCount.value) || 25;
-            const tLimit = parseInt(els.timeLimit.value) || 30;
-            const userKey = els.apiKey.value.trim();
-
-            if (!textContent && !pdfBase64) {
-                showError("Provide text or a PDF first.");
-                return;
-            }
-            if (qCount > 200 || qCount < 1) {
-                showError("Question count must be between 1 and 200.");
-                return;
-            }
-
-            showError("");
-            switchView('generating');
-
-            const promptText = `Generate exactly ${qCount} multiple choice questions. 
-Difficulty Level: ${currentDifficulty}.
-Source Material: ${textContent || "See attached PDF"}`;
-
-            const payload = {
-                contents: [
-                    { 
-                        parts: [
-                            { text: promptText }, 
-                            ...(pdfBase64 ? [{ inlineData: { mimeType: "application/pdf", data: pdfBase64 }}] : [])
-                        ] 
-                    }
-                ],
-                systemInstruction: { 
-                    parts: [{ text: `You are a professional examiner creating questions for an SSC/Eduquity pattern exam. Generate high-quality MCQs based ONLY on the provided text or PDF. 
-Difficulty: ${currentDifficulty}. Ensure exactly 4 options per question. Output strictly in JSON format matching the schema.` }] 
-                },
-                generationConfig: {
-                    responseMimeType: "application/json",
-                    responseSchema: {
-                        type: "OBJECT",
-                        properties: {
-                            questions: {
-                                type: "ARRAY",
-                                items: {
-                                    type: "OBJECT",
-                                    properties: {
-                                        text: { type: "STRING", description: "The actual question" },
-                                        options: { type: "ARRAY", items: { type: "STRING" }, description: "Exactly 4 options" },
-                                        answer: { type: "STRING", description: "The correct option text exactly as it appears in the options array" }
-                                    },
-                                    required: ["text", "options", "answer"]
-                                }
-                            }
-                        },
-                        required: ["questions"]
-                    }
+            onAuthStateChanged(auth, (user) => {
+                currentCloudUser = user;
+                if (unsubscribeSnapshot) {
+                    unsubscribeSnapshot();
+                    unsubscribeSnapshot = null;
                 }
-            };
 
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${userKey}`;
+                if (user) {
+                    const username = user.email.split('@')[0];
+                    const displayName = user.displayName || username;
+                    updateProfileUI(true, username, displayName, true);
 
-            try {
-                // Retry logic simulation
-                let response = null;
-                let data = null;
-                const delays = [1000, 2000, 4000];
-                for(let i=0; i<=delays.length; i++) {
-                    try {
-                        response = await fetch(apiUrl, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(payload)
-                        });
-                        if(response.ok) {
-                            data = await response.json();
-                            break;
-                        } else if (i === delays.length) {
-                             throw new Error(`HTTP error! status: ${response.status}`);
+                    const userDocRef = doc(db, "aura_users", user.uid);
+                    unsubscribeSnapshot = onSnapshot(userDocRef, (snap) => {
+                        if (snap.exists()) {
+                            const cloud = snap.data();
+                            isApplyingRemoteUpdate = true;
+                            window.allData = cloud.allData || {};
+                            window.notesData = cloud.notesData || {};
+                            localStorage.setItem('HabitPro_Daily_Mode', JSON.stringify(window.allData));
+                            localStorage.setItem('HabitPro_Notes_Daily', JSON.stringify(window.notesData));
+                            if (typeof window.updateUI === 'function') window.updateUI();
+                            isApplyingRemoteUpdate = false;
+                            setSyncIndicator('online', '☁️ Cloud Synced');
+                        } else {
+                            window.pushToCloud(true);
                         }
-                    } catch(e) {
-                        if (i === delays.length) throw e;
-                        await new Promise(r => setTimeout(r, delays[i]));
-                    }
-                }
-
-                const jsonText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!jsonText) throw new Error("Invalid response format");
-                
-                const parsed = JSON.parse(jsonText);
-                if (!parsed.questions || parsed.questions.length === 0) {
-                    throw new Error("No questions were generated.");
-                }
-
-                // Initialize Exam State
-                questions = parsed.questions;
-                timerSeconds = tLimit * 60;
-                answers = {};
-                markedForReview = {};
-                visited = { 0: true };
-                currentQuestionIdx = 0;
-                score = 0;
-
-                startExam();
-
-            } catch (err) {
-                console.error(err);
-                showError(`Failed to generate questions. ${qCount > 50 ? "Generating a large number of questions may exceed API limits." : "Check your API key."}`);
-                switchView('setup');
-            }
-        });
-
-        // --- EXAM LOGIC ---
-
-        function formatTime(seconds) {
-            const hrs = Math.floor(seconds / 3600);
-            const mins = Math.floor((seconds % 3600) / 60);
-            const secs = seconds % 60;
-            if (hrs > 0) {
-                return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-            }
-            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-        }
-
-        function startTimer() {
-            clearInterval(timerInterval);
-            updateTimerDisplay();
-            timerInterval = setInterval(() => {
-                timerSeconds--;
-                updateTimerDisplay();
-                if(timerSeconds <= 0) {
-                    clearInterval(timerInterval);
-                    finishExam();
-                }
-            }, 1000);
-        }
-
-        function updateTimerDisplay() {
-            const t = formatTime(timerSeconds);
-            examEls.timerDesktop.innerText = t;
-            examEls.timerMobile.innerText = t;
-        }
-
-        function startExam() {
-            switchView('exam');
-            startTimer();
-            renderQuestion();
-            renderPalette();
-            updateStats();
-        }
-
-        function getStats() {
-            let answered = 0, notAnswered = 0, notVisited = 0, marked = 0, answeredAndMarked = 0;
-
-            for(let i=0; i<questions.length; i++) {
-                const hasAns = answers[i] !== undefined;
-                const isMarked = markedForReview[i];
-                const isVis = visited[i];
-
-                if (!isVis) notVisited++;
-                else if (hasAns && isMarked) answeredAndMarked++;
-                else if (hasAns && !isMarked) answered++;
-                else if (!hasAns && isMarked) marked++;
-                else if (!hasAns && !isMarked) notAnswered++;
-            }
-            return { answered, notAnswered, notVisited, marked, answeredAndMarked };
-        }
-
-        function updateStats() {
-            const stats = getStats();
-            examEls.stAns.innerText = stats.answered;
-            examEls.stNotAns.innerText = stats.notAnswered;
-            examEls.stNotVis.innerText = stats.notVisited;
-            examEls.stMarked.innerText = stats.marked;
-            examEls.stAnsMarked.innerText = stats.answeredAndMarked;
-        }
-
-        function renderQuestion() {
-            examEls.qHeader.innerText = `Question No. ${currentQuestionIdx + 1}`;
-            
-            const q = questions[currentQuestionIdx];
-            examEls.qText.innerText = q.text;
-
-            examEls.qOptions.innerHTML = '';
-            q.options.forEach((opt, i) => {
-                const isChecked = answers[currentQuestionIdx] === opt;
-                
-                const label = document.createElement('label');
-                label.className = `flex items-start p-3 cursor-pointer transition-all rounded-lg border hover:border-blue-300 ${isChecked ? 'bg-blue-50 border-blue-400 shadow-sm' : 'border-transparent'}`;
-                
-                const input = document.createElement('input');
-                input.type = 'radio';
-                input.name = `q-opt`;
-                input.className = "mt-1 w-4 h-4 text-blue-600 cursor-pointer";
-                input.checked = isChecked;
-                input.addEventListener('change', () => {
-                    answers[currentQuestionIdx] = opt;
-                    renderQuestion(); // Re-render for styling
-                    renderPalette();
-                    updateStats();
-                });
-
-                const span = document.createElement('span');
-                span.className = "text-sm sm:text-base text-gray-800 ml-3 font-medium leading-tight pt-0.5";
-                span.innerText = opt;
-
-                label.appendChild(input);
-                label.appendChild(span);
-                examEls.qOptions.appendChild(label);
-            });
-
-            // Update Prev Button State
-            if(currentQuestionIdx === 0) {
-                examEls.btnPrev.className = "flex-1 sm:flex-none px-4 sm:px-6 py-2 border font-bold rounded text-xs sm:text-sm transition-colors bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed";
-                examEls.btnPrev.disabled = true;
-            } else {
-                examEls.btnPrev.className = "flex-1 sm:flex-none px-4 sm:px-6 py-2 border font-bold rounded text-xs sm:text-sm transition-colors bg-gray-200 text-gray-800 border-gray-400 hover:bg-gray-300";
-                examEls.btnPrev.disabled = false;
-            }
-        }
-
-        function renderPalette() {
-            examEls.paletteGrid.innerHTML = '';
-            
-            for(let i=0; i<questions.length; i++) {
-                const isAnswered = answers[i] !== undefined;
-                const isMarked = markedForReview[i];
-                const isVis = visited[i];
-                
-                let statusClass = "bg-white border-gray-300 text-gray-700 rounded"; 
-                
-                if (isVis && !isAnswered && !isMarked) {
-                    statusClass = "bg-[#dc2626] border-[#dc2626] text-white rounded-t-md rounded-b-sm"; 
-                } else if (isAnswered && !isMarked) {
-                    statusClass = "bg-[#2eaa31] border-[#2eaa31] text-white rounded-t-md rounded-b-sm"; 
-                } else if (!isAnswered && isMarked) {
-                    statusClass = "bg-[#9333ea] border-[#9333ea] text-white rounded-full"; 
-                } else if (isAnswered && isMarked) {
-                    statusClass = "bg-[#9333ea] border-[#9333ea] text-white rounded-full relative after:content-[''] after:w-2.5 after:h-2.5 after:bg-[#2eaa31] after:absolute after:bottom-0 after:right-0 after:rounded-full after:border after:border-white"; 
-                }
-
-                if (currentQuestionIdx === i) {
-                    statusClass += " ring-2 ring-blue-500 ring-offset-1";
-                }
-                
-                const btn = document.createElement('button');
-                btn.className = `h-9 w-11 border text-sm font-bold flex items-center justify-center transition-all shadow-sm ${statusClass}`;
-                btn.innerText = i + 1;
-                btn.addEventListener('click', () => navigateTo(i));
-                
-                examEls.paletteGrid.appendChild(btn);
-            }
-        }
-
-        function navigateTo(index) {
-            currentQuestionIdx = index;
-            visited[index] = true;
-            renderQuestion();
-            renderPalette();
-            updateStats();
-        }
-
-        examEls.btnMark.addEventListener('click', () => {
-            markedForReview[currentQuestionIdx] = true;
-            if(currentQuestionIdx < questions.length - 1) {
-                navigateTo(currentQuestionIdx + 1);
-            } else {
-                renderPalette();
-                updateStats();
-            }
-        });
-
-        examEls.btnClear.addEventListener('click', () => {
-            delete answers[currentQuestionIdx];
-            renderQuestion();
-            renderPalette();
-            updateStats();
-        });
-
-        examEls.btnPrev.addEventListener('click', () => {
-            if(currentQuestionIdx > 0) navigateTo(currentQuestionIdx - 1);
-        });
-
-        examEls.btnSave.addEventListener('click', () => {
-            if(markedForReview[currentQuestionIdx]) {
-                delete markedForReview[currentQuestionIdx];
-            }
-            if(currentQuestionIdx < questions.length - 1) {
-                navigateTo(currentQuestionIdx + 1);
-            } else {
-                renderPalette();
-                updateStats();
-            }
-        });
-
-        examEls.btnSubmit.addEventListener('click', finishExam);
-
-        // Mobile Palette Toggles
-        examEls.btnTogglePalette.addEventListener('click', () => {
-            examEls.paletteSidebar.classList.remove('translate-x-full');
-            examEls.paletteOverlay.classList.remove('hidden');
-        });
-
-        const closePalette = () => {
-            examEls.paletteSidebar.classList.add('translate-x-full');
-            examEls.paletteOverlay.classList.add('hidden');
-        };
-        examEls.btnClosePalette.addEventListener('click', closePalette);
-        examEls.paletteOverlay.addEventListener('click', closePalette);
-
-        // --- RESULTS LOGIC ---
-
-        function finishExam() {
-            clearInterval(timerInterval);
-            
-            score = 0;
-            questions.forEach((q, i) => {
-                if(answers[i] === q.answer) score++;
-            });
-
-            const stats = getStats();
-            const percent = Math.round((score / questions.length) * 100) || 0;
-
-            document.getElementById('res-percent').innerText = `${percent}%`;
-            document.getElementById('res-score').innerText = score;
-            document.getElementById('res-total').innerText = `/${questions.length}`;
-            
-            document.getElementById('res-correct').innerText = score;
-            document.getElementById('res-incorrect').innerText = Object.keys(answers).length - score;
-            document.getElementById('res-unanswered').innerText = stats.notAnswered;
-            document.getElementById('res-marked').innerText = stats.marked + stats.answeredAndMarked;
-
-            switchView('results');
-        }
-
-        document.getElementById('btn-restart').addEventListener('click', () => {
-            questions = [];
-            els.sourceText.value = '';
-            els.removeFileBtn.click(); // resets PDF
-            switchView('setup');
-        });
-
-        // --- REVIEW LOGIC ---
-
-        document.getElementById('btn-go-review').addEventListener('click', () => {
-            document.getElementById('review-score-badge').innerText = `Score: ${score} / ${questions.length}`;
-            const container = document.getElementById('review-container');
-            container.innerHTML = '';
-
-            questions.forEach((q, idx) => {
-                const userAnswer = answers[idx];
-                const isCorrect = userAnswer === q.answer;
-                const isUnanswered = userAnswer === undefined;
-
-                let badgeHtml = '';
-                if(isCorrect) {
-                    badgeHtml = `<span class="flex items-center gap-1.5 text-green-700 bg-green-100 px-3 py-1.5 rounded-full text-xs font-bold border border-green-200"><i class="ph-fill ph-check-circle text-sm"></i> Correct</span>`;
-                } else if (isUnanswered) {
-                    badgeHtml = `<span class="flex items-center gap-1.5 text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full text-xs font-bold border border-gray-200"><i class="ph-fill ph-clock text-sm"></i> Unanswered</span>`;
+                    }, (err) => {
+                        console.error("Firestore sync error:", err);
+                        setSyncIndicator('local', 'Offline (Saved Locally)');
+                    });
                 } else {
-                    badgeHtml = `<span class="flex items-center gap-1.5 text-red-700 bg-red-100 px-3 py-1.5 rounded-full text-xs font-bold border border-red-200"><i class="ph-fill ph-x-circle text-sm"></i> Incorrect</span>`;
+                    restoreLocalSessionIfAny();
                 }
-
-                let optionsHtml = '';
-                q.options.forEach(opt => {
-                    let optStyle = "bg-gray-50 border-gray-200 text-gray-600";
-                    let iconHtml = '<div class="w-[20px] h-[20px] shrink-0"></div>';
-
-                    if (opt === q.answer) {
-                        optStyle = "bg-green-50 border-green-500 text-green-800 font-semibold shadow-sm";
-                        iconHtml = '<i class="ph-fill ph-check-circle text-xl text-green-600 shrink-0"></i>';
-                    } else if (opt === userAnswer) {
-                        optStyle = "bg-red-50 border-red-400 text-red-800 shadow-sm";
-                        iconHtml = '<i class="ph-fill ph-x-circle text-xl text-red-500 shrink-0"></i>';
-                    }
-
-                    optionsHtml += `
-                        <div class="p-4 rounded-xl border flex items-start gap-3 transition-all ${optStyle}">
-                            ${iconHtml}
-                            <span class="leading-tight pt-0.5">${opt}</span>
-                        </div>
-                    `;
-                });
-
-                const qDiv = document.createElement('div');
-                qDiv.className = "bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-gray-200";
-                qDiv.innerHTML = `
-                    <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
-                        <h3 class="font-bold text-gray-800 text-lg">Question ${idx + 1}</h3>
-                        ${badgeHtml}
-                    </div>
-                    <p class="text-gray-900 mb-6 font-medium text-base sm:text-lg whitespace-pre-wrap">${q.text}</p>
-                    <div class="space-y-3">
-                        ${optionsHtml}
-                    </div>
-                `;
-                container.appendChild(qDiv);
             });
+        } catch (e) {
+            console.error("Firebase init failed, using local profile mode:", e);
+            auth = null;
+            restoreLocalSessionIfAny();
+        }
+    } else {
+        restoreLocalSessionIfAny();
+    }
 
-            switchView('review');
+    function restoreLocalSessionIfAny() {
+        const activeUser = getActiveLocalSession();
+        const users = getLocalUsers();
+        if (activeUser && users[activeUser]) {
+            window.allData = users[activeUser].allData || {};
+            window.notesData = users[activeUser].notesData || {};
+            localStorage.setItem('HabitPro_Daily_Mode', JSON.stringify(window.allData));
+            localStorage.setItem('HabitPro_Notes_Daily', JSON.stringify(window.notesData));
+            updateProfileUI(true, activeUser, users[activeUser].displayName, false);
+            if (typeof window.updateUI === 'function') window.updateUI();
+        } else {
+            updateProfileUI(false);
+        }
+    }
+
+    window.pushToCloud = function(immediate = false) {
+        if (isApplyingRemoteUpdate) return;
+
+        // 1. Always save to active local profile if logged in locally
+        const activeLocal = getActiveLocalSession();
+        if (activeLocal) {
+            const users = getLocalUsers();
+            if (users[activeLocal]) {
+                users[activeLocal].allData = window.allData || {};
+                users[activeLocal].notesData = window.notesData || {};
+                saveLocalUsers(users);
+            }
+        }
+
+        // 2. If Firebase Cloud is active & logged in, sync to Firestore
+        if (!auth || !currentCloudUser) return;
+        setSyncIndicator('syncing', 'Syncing...');
+        clearTimeout(syncTimeout);
+        const executeSave = async () => {
+            try {
+                const userDocRef = doc(db, "aura_users", currentCloudUser.uid);
+                await setDoc(userDocRef, {
+                    username: currentCloudUser.email.split('@')[0],
+                    displayName: currentCloudUser.displayName || currentCloudUser.email.split('@')[0],
+                    allData: window.allData || {},
+                    notesData: window.notesData || {},
+                    updatedAt: Date.now()
+                }, { merge: true });
+                setSyncIndicator('online', '☁️ Cloud Synced');
+            } catch (err) {
+                console.error("Cloud save failed:", err);
+                setSyncIndicator('local', 'Offline (Saved Locally)');
+            }
+        };
+        if (immediate) executeSave();
+        else syncTimeout = setTimeout(executeSave, 500);
+    };
+
+    window.cloudSignUp = async function(displayName, username, password) {
+        const cleanUser = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+        if (cleanUser.length < 3) {
+            return { ok: false, error: "Username must be at least 3 letters or numbers." };
+        }
+        if (password.length < 4) {
+            return { ok: false, error: "Password must be at least 4 characters." };
+        }
+
+        // MODE A: Firebase Cloud Auth (if configured)
+        if (auth) {
+            if (password.length < 6) {
+                return { ok: false, error: "Cloud password must be at least 6 characters." };
+            }
+            const virtualEmail = `${cleanUser}@aura.app`;
+            try {
+                const cred = await createUserWithEmailAndPassword(auth, virtualEmail, password);
+                if (displayName.trim()) {
+                    await updateProfile(cred.user, { displayName: displayName.trim() });
+                }
+                window.showToast(`Profile created: @${cleanUser} ☁️`);
+                return { ok: true };
+            } catch (err) {
+                if (err.code === 'auth/email-already-in-use') {
+                    return { ok: false, error: "Username already taken! Try another or Sign In." };
+                }
+                if (err.code === 'auth/operation-not-allowed') {
+                    return { ok: false, error: "Enable Email/Password sign-in in Firebase Console." };
+                }
+                return { ok: false, error: err.message };
+            }
+        }
+
+        // MODE B: Instant Device Profile (No Firebase keys needed)
+        const users = getLocalUsers();
+        if (users[cleanUser]) {
+            return { ok: false, error: "Username already exists on this device! Switch to Sign In." };
+        }
+        users[cleanUser] = {
+            displayName: displayName.trim() || cleanUser,
+            password: btoa(unescape(encodeURIComponent(password))),
+            allData: window.allData || {},
+            notesData: window.notesData || {}
+        };
+        saveLocalUsers(users);
+        localStorage.setItem('Aura_Active_Local_User', cleanUser);
+        updateProfileUI(true, cleanUser, users[cleanUser].displayName, false);
+        window.showToast(`Profile created: @${cleanUser} 🎉`);
+        return { ok: true };
+    };
+
+    window.cloudSignIn = async function(username, password) {
+        const cleanUser = username.trim().toLowerCase().replace(/[^a-z0-9._-]/g, '');
+        if (!cleanUser || !password) {
+            return { ok: false, error: "Please enter both username and password." };
+        }
+
+        // MODE A: Firebase Cloud Auth
+        if (auth) {
+            const virtualEmail = `${cleanUser}@aura.app`;
+            try {
+                await signInWithEmailAndPassword(auth, virtualEmail, password);
+                window.showToast(`Signed in as @${cleanUser} ☁️`);
+                return { ok: true };
+            } catch (err) {
+                return { ok: false, error: "Wrong username or password (or create a profile first)." };
+            }
+        }
+
+        // MODE B: Instant Device Profile
+        const users = getLocalUsers();
+        const account = users[cleanUser];
+        if (!account) {
+            return { ok: false, error: `No profile found for "@${cleanUser}". Tap "Create Profile" first.` };
+        }
+        const encodedInput = btoa(unescape(encodeURIComponent(password)));
+        if (account.password !== encodedInput) {
+            return { ok: false, error: "Incorrect password. Please try again." };
+        }
+
+        localStorage.setItem('Aura_Active_Local_User', cleanUser);
+        window.allData = account.allData || {};
+        window.notesData = account.notesData || {};
+        localStorage.setItem('HabitPro_Daily_Mode', JSON.stringify(window.allData));
+        localStorage.setItem('HabitPro_Notes_Daily', JSON.stringify(window.notesData));
+        if (typeof window.updateUI === 'function') window.updateUI();
+        updateProfileUI(true, cleanUser, account.displayName, false);
+        window.showToast(`Welcome back, @${cleanUser}! 👋`);
+        return { ok: true };
+    };
+
+    window.cloudSignOut = async function() {
+        if (auth && currentCloudUser) {
+            await signOut(auth);
+        }
+        localStorage.removeItem('Aura_Active_Local_User');
+        updateProfileUI(false);
+        window.showToast("Signed out.");
+    };
+</script>
+
+<!-- CORE APPLICATION LOGIC -->
+<script>
+    window.allData = JSON.parse(localStorage.getItem('HabitPro_Daily_Mode')) || {};
+    window.notesData = JSON.parse(localStorage.getItem('HabitPro_Notes_Daily')) || {};
+    
+    const todayObj = new Date();
+    const realToday = todayObj.getDate();
+    const realMonth = todayObj.getMonth();
+    const realYear = todayObj.getFullYear();
+    
+    let selectedDay = realToday;
+    let selectedMonth = "";
+    let selectedYear = realYear;
+    let currentEditIdx = null;
+    let currentGradeIdx = null;
+    let authMode = 'login';
+    
+    const monthsArr = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+    let myChart;
+
+    function encodeBase64Unicode(str) {
+        return btoa(unescape(encodeURIComponent(str)));
+    }
+    function decodeBase64Unicode(str) {
+        return decodeURIComponent(escape(atob(str)));
+    }
+
+    function escapeHTML(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    window.onload = function() {
+        const yearSelect = document.getElementById('yearSelect');
+        for(let y = 2026; y <= 2032; y++) {
+            let opt = document.createElement('option');
+            opt.value = y;
+            opt.innerHTML = y;
+            if(y === realYear) opt.selected = true;
+            yearSelect.appendChild(opt);
+        }
+
+        selectedMonth = monthsArr[realMonth];
+        document.getElementById('monthSelect').value = selectedMonth;
+        
+        initChart();
+        initCalendar();
+
+        setTimeout(() => {
+            document.getElementById('splash-screen').classList.add('fade-out');
+        }, 2500); 
+    };
+
+    /* ==========================================
+       PROFILE & LOGIN UI LOGIC
+       ========================================== */
+    function showAuthError(msg) {
+        const box = document.getElementById('authErrorBox');
+        if (!msg) {
+            box.style.display = 'none';
+            box.innerText = '';
+        } else {
+            box.innerText = msg;
+            box.style.display = 'block';
+        }
+    }
+
+    function openProfileModal() {
+        showAuthError('');
+        document.getElementById('profTotalDays').innerText = Object.keys(window.allData).length;
+        const savedCfg = localStorage.getItem('Aura_Firebase_Config');
+        if (savedCfg) document.getElementById('firebaseJsonInput').value = savedCfg;
+        document.getElementById('profileModal').style.display = 'flex';
+    }
+
+    function closeProfileModal() {
+        document.getElementById('profileModal').style.display = 'none';
+    }
+
+    function switchAuthMode(mode) {
+        authMode = mode;
+        showAuthError('');
+        document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+        document.getElementById('tabSignup').classList.toggle('active', mode === 'signup');
+        document.getElementById('tabCloudSetup').classList.toggle('active', mode === 'cloud');
+
+        const credForm = document.getElementById('authCredentialsForm');
+        const cloudForm = document.getElementById('cloudConfigForm');
+
+        if (mode === 'cloud') {
+            credForm.style.display = 'none';
+            cloudForm.style.display = 'block';
+            return;
+        }
+
+        credForm.style.display = 'block';
+        cloudForm.style.display = 'none';
+        const isSignup = (mode === 'signup');
+        document.getElementById('authDisplayName').style.display = isSignup ? 'block' : 'none';
+        document.getElementById('authSubmitBtn').innerText = isSignup ? 'Create Profile' : 'Sign In';
+        document.getElementById('authSubtitle').innerText = isSignup
+            ? 'Create a username & password to save your progress.'
+            : 'Sign in with your username and password.';
+    }
+
+    function saveFirebaseConfigFromUI() {
+        const raw = document.getElementById('firebaseJsonInput').value.trim();
+        if (!raw) {
+            localStorage.removeItem('Aura_Firebase_Config');
+            showToast("Cloud config cleared. Reloading...");
+            setTimeout(() => location.reload(), 800);
+            return;
+        }
+        try {
+            // Allow pasting either pure JSON or `const firebaseConfig = { ... };`
+            const jsonMatch = raw.match(/\{[\s\S]*\}/);
+            if (!jsonMatch) throw new Error("No JSON object found");
+            const normalized = jsonMatch[0].replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":').replace(/'/g, '"');
+            const parsed = JSON.parse(normalized);
+            if (!parsed.apiKey || !parsed.projectId) throw new Error("Missing apiKey or projectId");
+            localStorage.setItem('Aura_Firebase_Config', JSON.stringify(parsed));
+            showToast("Cloud Key saved! Reloading...");
+            setTimeout(() => location.reload(), 800);
+        } catch (e) {
+            showAuthError("Invalid Firebase config. Paste the { apiKey: ..., projectId: ... } object.");
+        }
+    }
+
+    async function handleAuthSubmit() {
+        showAuthError('');
+        const dispName = document.getElementById('authDisplayName').value;
+        const username = document.getElementById('authUsername').value;
+        const password = document.getElementById('authPassword').value;
+
+        const btn = document.getElementById('authSubmitBtn');
+        const oldText = btn.innerText;
+        btn.innerText = "Please wait...";
+        btn.disabled = true;
+
+        let res;
+        if (authMode === 'signup') {
+            res = await window.cloudSignUp(dispName, username, password);
+        } else {
+            res = await window.cloudSignIn(username, password);
+        }
+
+        btn.innerText = oldText;
+        btn.disabled = false;
+
+        if (res && res.ok) {
+            document.getElementById('authPassword').value = '';
+            closeProfileModal();
+        } else if (res && res.error) {
+            showAuthError(res.error);
+        }
+    }
+
+    async function handleLogout() {
+        await window.cloudSignOut();
+        closeProfileModal();
+    }
+
+    function forceCloudSync() {
+        if (typeof window.pushToCloud === 'function') {
+            window.pushToCloud(true);
+            showToast("Profile synced! ✅");
+        }
+    }
+
+    /* ==========================================
+       NEW EXPORT MENU LOGIC
+       ========================================== */
+    function openExportMenu() {
+        document.getElementById('exportMenuModal').style.display = 'flex';
+    }
+
+    function closeExportMenu() {
+        document.getElementById('exportMenuModal').style.display = 'none';
+    }
+
+    function closeOnBackdrop(event, modalId, closeFunc) {
+        if(event.target.id === modalId) {
+            closeFunc();
+        }
+    }
+
+    async function shareDataViaApp() {
+        const dataStr = encodeBase64Unicode(JSON.stringify({allData: window.allData, notesData: window.notesData}));
+        const shareText = `Here is my Aura Task Backup Code. Copy the code below and restore it in the app:\n\n${dataStr}`;
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: 'Aura Backup',
+                    text: shareText
+                });
+                closeExportMenu();
+            } catch(e) { console.log("Share cancelled or failed.", e); }
+        } else {
+            showToast("Share API not supported on this device.");
+        }
+    }
+
+    function downloadJSONFile() {
+        const data = { allData: window.allData, notesData: window.notesData };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Aura_Backup_${selectedDay}_${selectedMonth}_${selectedYear}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        closeExportMenu();
+        showToast("JSON File Downloaded! 📁");
+    }
+
+    function exportTextReport() {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        const habits = window.allData[key] || [];
+        const note = window.notesData[key] || "No journal entry.";
+        
+        let report = `📊 Daily Report: ${selectedDay} ${selectedMonth} ${selectedYear}\n`;
+        report += `-------------------------\n\n`;
+        report += `TASKS:\n`;
+        
+        if(habits.length === 0) {
+            report += `- No tasks tracked today.\n`;
+        } else {
+            habits.forEach(h => {
+                const ptsEarned = h.earnedPoints !== undefined ? h.earnedPoints : (h.points || 1);
+                report += `${h.done ? '✅' : '❌'} ${h.text} (${h.done ? ptsEarned + '/' : ''}${h.points || 1} pts)\n`;
+            });
+        }
+        
+        report += `\nJOURNAL:\n${note}\n`;
+        
+        navigator.clipboard.writeText(report);
+        closeExportMenu();
+        showToast("Report Copied to Clipboard! 📝");
+    }
+
+    function triggerOldGenerateCode() {
+        closeExportMenu();
+        openExport();
+    }
+
+    function showToast(msg) {
+        const toast = document.getElementById("custom-toast");
+        toast.innerText = msg;
+        toast.className = "show";
+        setTimeout(() => { toast.className = toast.className.replace("show", ""); }, 2500);
+    }
+    window.showToast = showToast;
+
+    /* ==========================================
+       EXISTING HABIT, CHART & UI LOGIC
+       ========================================== */
+    function initCalendar() {
+        selectedMonth = document.getElementById('monthSelect').value;
+        selectedYear = parseInt(document.getElementById('yearSelect').value);
+        const picker = document.getElementById('datePicker');
+        picker.innerHTML = '';
+        const daysInMonth = new Date(selectedYear, monthsArr.indexOf(selectedMonth) + 1, 0).getDate();
+        if (selectedDay > daysInMonth) selectedDay = daysInMonth;
+        
+        for (let i = 1; i <= daysInMonth; i++) {
+            const dateObj = new Date(selectedYear, monthsArr.indexOf(selectedMonth), i);
+            const isToday = (i === realToday && selectedMonth === monthsArr[realMonth] && selectedYear === realYear);
+            const isPast = (dateObj < new Date(realYear, realMonth, realToday)); 
+            
+            const pill = document.createElement('div');
+            pill.className = `day-pill ${i === selectedDay ? 'active' : ''} ${isToday ? 'is-today' : ''} ${isPast && !isToday ? 'is-past' : ''}`;
+            pill.innerHTML = `<span style="font-size:9px; color:#AAA;">${dayNames[dateObj.getDay()]}</span><span class="date-num">${i}</span>`;
+            pill.onclick = () => { selectedDay = i; updateUI(); };
+            picker.appendChild(pill);
+            if(i === selectedDay) pill.scrollIntoView({ inline: 'center', behavior: 'smooth' });
+        }
+        updateUI();
+    }
+
+    function toggleHistory() {
+        const box = document.getElementById('historyBox');
+        const btn = document.getElementById('toggleBtn');
+        box.classList.toggle('open');
+        btn.classList.toggle('active');
+        if(box.classList.contains('open')) {
+            btn.innerText = "✖ Close History";
+            setTimeout(() => { box.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100);
+        } else {
+            btn.innerText = "📊 View Performance History";
+        }
+    }
+
+    function calculateDailyScore(habits) {
+        if (!habits || habits.length === 0) return 0;
+        let totalPoints = 0;
+        let earnedPoints = 0;
+        habits.forEach(h => {
+            const pts = parseFloat(h.points) || 0;
+            totalPoints += pts;
+            if (h.done) {
+                earnedPoints += (h.earnedPoints !== undefined ? parseFloat(h.earnedPoints) : pts);
+            }
+        });
+        if (totalPoints === 0) return 0;
+        return Math.round((earnedPoints / totalPoints) * 100);
+    }
+
+    function calculateStreak() {
+        let streak = 0;
+        let checkDate = new Date(realYear, realMonth, realToday);
+        const todayKey = `${realYear}_${monthsArr[realMonth]}_${realToday}`;
+        if (calculateDailyScore(window.allData[todayKey] || []) === 0) {
+            checkDate.setDate(checkDate.getDate() - 1);
+        }
+        while (true) {
+            const k = `${checkDate.getFullYear()}_${monthsArr[checkDate.getMonth()]}_${checkDate.getDate()}`;
+            if (calculateDailyScore(window.allData[k] || []) > 0) {
+                streak++;
+                checkDate.setDate(checkDate.getDate() - 1);
+            } else {
+                break;
+            }
+        }
+        document.getElementById('streakDaysText').innerText = streak + "d";
+        const sBadge = document.getElementById('streakBadge');
+        if (streak >= 7) {
+            sBadge.innerText = "🔥 ON FIRE";
+            sBadge.className = "medal-badge active";
+        } else if (streak >= 1) {
+            sBadge.innerText = "⚡ ACTIVE";
+            sBadge.className = "medal-badge active";
+        } else {
+            sBadge.innerText = "Start Today";
+            sBadge.className = "medal-badge";
+        }
+    }
+
+    function calculateAchievements() {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        const habits = window.allData[key] || [];
+        const dailyPercent = calculateDailyScore(habits);
+        document.getElementById('dailyPercentText').innerText = dailyPercent + "%";
+        
+        let dailyMedal = "No Medal";
+        if(dailyPercent >= 90) dailyMedal = "🥇 GOLD";
+        else if(dailyPercent >= 80) dailyMedal = "🥈 SILVER";
+        else if(dailyPercent >= 60) dailyMedal = "🥉 COPPER";
+        
+        const dBadge = document.getElementById('dailyMedal');
+        dBadge.innerText = dailyMedal;
+        dBadge.className = dailyPercent >= 60 ? 'medal-badge active' : 'medal-badge';
+
+        const daysInMonth = new Date(selectedYear, monthsArr.indexOf(selectedMonth) + 1, 0).getDate();
+        let totalScoreSum = 0;
+        let trackedDays = 0;
+        for(let i=1; i<=daysInMonth; i++) {
+            const mKey = `${selectedYear}_${selectedMonth}_${i}`;
+            const mHabits = window.allData[mKey] || [];
+            if(mHabits.length > 0) {
+                totalScoreSum += calculateDailyScore(mHabits);
+                trackedDays++;
+            }
+        }
+        const avgMonthly = trackedDays ? Math.round(totalScoreSum / trackedDays) : 0;
+        document.getElementById('monthlyPercentText').innerText = avgMonthly + "%";
+        
+        let monthlyMedal = "No Rank";
+        if(avgMonthly >= 90) monthlyMedal = "👑 CHAMP";
+        else if(avgMonthly >= 80) monthlyMedal = "🥈 SILVER";
+        else if(avgMonthly >= 60) monthlyMedal = "🥉 COPPER";
+
+        const mBadge = document.getElementById('monthlyMedal');
+        mBadge.innerText = monthlyMedal;
+        mBadge.className = avgMonthly >= 60 ? 'medal-badge active' : 'medal-badge';
+
+        calculateStreak();
+    }
+
+    function renderHeatmapAndStats() {
+        const grid = document.getElementById('heatmapGrid');
+        grid.innerHTML = '';
+        const daysInMonth = new Date(selectedYear, monthsArr.indexOf(selectedMonth) + 1, 0).getDate();
+        
+        let totalScores = 0;
+        let activeDaysCount = 0;
+        let bestDayScore = 0;
+        let tasksDoneTotal = 0;
+
+        for(let i = 1; i <= daysInMonth; i++) {
+            const habits = window.allData[`${selectedYear}_${selectedMonth}_${i}`] || [];
+            const score = calculateDailyScore(habits);
+            let doneCount = habits.filter(h => h.done).length;
+            tasksDoneTotal += doneCount;
+
+            if(habits.length > 0) {
+                totalScores += score;
+                if(score > 0) activeDaysCount++;
+                if(score > bestDayScore) bestDayScore = score;
+            }
+
+            let lvl = 0;
+            if(score > 0) lvl = 1;
+            if(score > 35) lvl = 2;
+            if(score > 70) lvl = 3;
+            if(score >= 95) lvl = 4;
+
+            const isTargetDay = (i === selectedDay);
+            grid.innerHTML += `<div class="hm-day hm-lvl-${lvl} ${isTargetDay ? 'outline' : ''}" onclick="selectedDay=${i}; updateUI();">${i}</div>`;
+        }
+
+        const avgScore = activeDaysCount ? Math.round(totalScores / activeDaysCount) : 0;
+        document.getElementById('hm-avg').innerText = avgScore + '%';
+        document.getElementById('hm-active').innerText = activeDaysCount;
+        document.getElementById('hm-best').innerText = bestDayScore + '%';
+        document.getElementById('hm-tasks').innerText = tasksDoneTotal;
+    }
+
+    function renderPerformanceHistory() {
+        const historyList = document.getElementById('historyList');
+        document.getElementById('historyHeader').innerText = `${selectedMonth} PERFORMANCE HISTORY`;
+        historyList.innerHTML = '';
+        const daysInMonth = new Date(selectedYear, monthsArr.indexOf(selectedMonth) + 1, 0).getDate();
+        let taskStats = {}; 
+
+        for(let i = 1; i <= daysInMonth; i++) {
+            const key = `${selectedYear}_${selectedMonth}_${i}`;
+            const dayTasks = window.allData[key] || [];
+            dayTasks.forEach(task => {
+                const taskName = task.text.trim();
+                if(!taskStats[taskName]) {
+                    taskStats[taskName] = { total: 0, done: 0 };
+                }
+                taskStats[taskName].total++;
+                if(task.done) taskStats[taskName].done++;
+            });
+        }
+
+        const sortedTasks = Object.keys(taskStats).sort();
+        if(sortedTasks.length === 0) {
+            historyList.innerHTML = '<div style="font-size:11px; color:#AAA; text-align:center;">No tasks recorded this month.</div>';
+            return;
+        }
+
+        sortedTasks.forEach(taskName => {
+            const stats = taskStats[taskName];
+            const accuracy = Math.round((stats.done / stats.total) * 100);
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.innerHTML = `
+                <div class="history-task-name">${escapeHTML(taskName)}</div>
+                <div class="history-stats">
+                    <div class="history-perc">${accuracy}% Accuracy</div>
+                    <div class="history-count">Completed ${stats.done}/${stats.total} times</div>
+                </div>`;
+            historyList.appendChild(div);
+        });
+    }
+
+    function updateUI() {
+        document.querySelectorAll('.day-pill').forEach((p, idx) => {
+            p.classList.toggle('active', (idx + 1) === selectedDay);
+        });
+        document.getElementById('listTitle').innerText = `${selectedDay} ${selectedMonth} ${selectedYear} - TASKS`;
+        renderHabits();
+        loadNote();
+        updateChart();
+        calculateAchievements();
+        renderHeatmapAndStats();
+        renderPerformanceHistory();
+        localStorage.setItem('HabitPro_Daily_Mode', JSON.stringify(window.allData));
+        if (typeof window.pushToCloud === 'function') window.pushToCloud();
+    }
+    window.updateUI = updateUI;
+
+    function renderHabits() {
+        const list = document.getElementById('habitList');
+        list.innerHTML = '';
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        const habits = window.allData[key] || [];
+        habits.forEach((h, idx) => {
+            const ptsDisplay = h.done 
+                ? `${h.earnedPoints !== undefined ? h.earnedPoints : h.points}/${h.points || 1} pts`
+                : `${h.points || 1} pts`;
+                
+            const row = document.createElement('div');
+            row.className = `habit-row`;
+            row.ondblclick = () => openEditModal(idx);
+            row.innerHTML = `
+                <div class="habit-label row-${idx % 5}">
+                    <div class="task-content">
+                        <span>${escapeHTML(h.text)}</span>
+                        <div class="task-meta">
+                           <span class="task-pts">${ptsDisplay}</span>
+                           <span class="task-time">at ${escapeHTML(h.time || '--:--')}</span>
+                        </div>
+                    </div>
+                    <span class="delete-btn" onclick="event.stopPropagation(); deleteHabit(${idx})">×</span>
+                </div>
+                <div class="habit-check-area">
+                    <div class="custom-checkbox ${h.done ? 'checked' : ''}" onclick="event.stopPropagation(); toggleHabit(${idx})"></div>
+                </div>`;
+            list.appendChild(row);
+        });
+    }
+
+    function copyPreviousDayTasks() {
+        const currentDate = new Date(selectedYear, monthsArr.indexOf(selectedMonth), selectedDay);
+        currentDate.setDate(currentDate.getDate() - 1);
+        const prevKey = `${currentDate.getFullYear()}_${monthsArr[currentDate.getMonth()]}_${currentDate.getDate()}`;
+        const prevHabits = window.allData[prevKey] || [];
+
+        if (prevHabits.length === 0) {
+            showToast("No tasks found on previous day!");
+            return;
+        }
+
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        if (!window.allData[key]) window.allData[key] = [];
+        const existingNames = new Set(window.allData[key].map(h => h.text.trim().toLowerCase()));
+        const nowStr = new Date().toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
+
+        let addedCount = 0;
+        prevHabits.forEach(h => {
+            if (!existingNames.has(h.text.trim().toLowerCase())) {
+                window.allData[key].push({
+                    text: h.text,
+                    done: false,
+                    time: nowStr,
+                    points: h.points || 1
+                });
+                addedCount++;
+            }
         });
 
-        document.getElementById('btn-back-results').addEventListener('click', () => {
-            switchView('results');
-        });
+        if (addedCount > 0) {
+            updateUI();
+            showToast(`Copied ${addedCount} task(s) from yesterday!`);
+        } else {
+            showToast("All yesterday's tasks already exist today.");
+        }
+    }
 
-    </script>
+    function openEditModal(idx) {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        currentEditIdx = idx;
+        const task = window.allData[key][idx];
+        document.getElementById('editInput').value = task.text;
+        document.getElementById('editPtsInput').value = task.points || 1;
+        document.getElementById('editModal').style.display = 'flex';
+        
+        document.getElementById('saveEditBtn').onclick = () => {
+            const newText = document.getElementById('editInput').value;
+            const newPts = document.getElementById('editPtsInput').value;
+            if(newText.trim() !== "") {
+                window.allData[key][currentEditIdx].text = newText.trim();
+                window.allData[key][currentEditIdx].points = parseFloat(newPts) || 0;
+                updateUI();
+                closeEditModal();
+                showToast("Updated!");
+            }
+        };
+    }
+
+    function closeEditModal() {
+        document.getElementById('editModal').style.display = 'none';
+        currentEditIdx = null;
+    }
+
+    function addHabit() {
+        const input = document.getElementById('habitInput');
+        const ptsInput = document.getElementById('ptsInput');
+        if(!input.value.trim()) return;
+        const now = new Date();
+        const timeStr = now.toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }).toLowerCase();
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        if(!window.allData[key]) window.allData[key] = [];
+        window.allData[key].push({ text: input.value.trim(), done: false, time: timeStr, points: parseFloat(ptsInput.value) || 0 });
+        input.value = ''; ptsInput.value = '1';
+        updateUI(); showToast("Task Added!");
+    }
+
+    function toggleHabit(idx) {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        const task = window.allData[key][idx];
+        
+        if (!task.done) {
+            currentGradeIdx = idx;
+            const maxPts = task.points || 1;
+            document.getElementById('gradeModalText').innerText = `Out of ${maxPts} points, how many did you earn?`;
+            document.getElementById('gradePtsInput').value = maxPts;
+            document.getElementById('gradePtsInput').max = maxPts;
+            document.getElementById('gradeModal').style.display = 'flex';
+        } else {
+            task.done = false;
+            task.earnedPoints = 0;
+            updateUI();
+        }
+    }
+
+    function cancelGrade() {
+        document.getElementById('gradeModal').style.display = 'none';
+        currentGradeIdx = null;
+    }
+
+    function saveGrade() {
+        if (currentGradeIdx === null) return;
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        const task = window.allData[key][currentGradeIdx];
+        const maxPts = task.points || 1;
+        
+        let earned = parseFloat(document.getElementById('gradePtsInput').value);
+        if (isNaN(earned) || earned < 0) earned = 0;
+        if (earned > maxPts) earned = maxPts;
+        
+        task.earnedPoints = earned;
+        task.done = true;
+        
+        document.getElementById('gradeModal').style.display = 'none';
+        currentGradeIdx = null;
+        
+        confetti({ particleCount: 30, spread: 50, origin: { y: 0.8 } });
+        showToast(`Scored ${earned}/${maxPts}! 🎉`);
+        updateUI();
+    }
+
+    function deleteHabit(idx) {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        window.allData[key].splice(idx, 1);
+        updateUI(); showToast("Task Removed");
+    }
+
+    function saveNote() {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        window.notesData[key] = document.getElementById('dayNote').value;
+        localStorage.setItem('HabitPro_Notes_Daily', JSON.stringify(window.notesData));
+        if (typeof window.pushToCloud === 'function') window.pushToCloud();
+    }
+
+    function loadNote() {
+        const key = `${selectedYear}_${selectedMonth}_${selectedDay}`;
+        document.getElementById('dayNote').value = window.notesData[key] || '';
+    }
+
+    function initChart() {
+        const ctx = document.getElementById('habitChart').getContext('2d');
+        myChart = new Chart(ctx, {
+            type: 'line',
+            data: { labels: [], datasets: [{ data: [], borderColor: '#7E9CC7', backgroundColor: 'rgba(126, 156, 199, 0.2)', fill: true, tension: 0.4, pointRadius: 2 }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true, max: 100, ticks: { font: { size: 8 } } }, x: { grid: { display: false }, ticks: { font: { size: 8 } } } }
+            }
+        });
+    }
+
+    function updateChart() {
+        const daysInMonth = new Date(selectedYear, monthsArr.indexOf(selectedMonth) + 1, 0).getDate();
+        let labels = []; let scores = [];
+        for(let i=1; i<=daysInMonth; i++) {
+            labels.push(i);
+            const habits = window.allData[`${selectedYear}_${selectedMonth}_${i}`] || [];
+            scores.push(calculateDailyScore(habits));
+        }
+        myChart.data.labels = labels;
+        myChart.data.datasets[0].data = scores;
+        myChart.update();
+    }
+
+    function openExport() {
+        const data = { allData: window.allData, notesData: window.notesData };
+        document.getElementById('modalTitle').innerText = "Backup Code";
+        document.getElementById('dataArea').value = encodeBase64Unicode(JSON.stringify(data));
+        document.getElementById('fileUploadContainer').style.display = 'none';
+        document.getElementById('modalBtn').innerText = "Copy";
+        document.getElementById('dataModal').style.display = 'flex';
+    }
+    
+    function openRestore() {
+        document.getElementById('modalTitle').innerText = "Restore Data";
+        document.getElementById('dataArea').value = "";
+        document.getElementById('fileUploadContainer').style.display = 'block';
+        document.getElementById('fileInput').value = '';
+        document.getElementById('modalBtn').innerText = "Restore";
+        document.getElementById('dataModal').style.display = 'flex';
+    }
+
+    function processData() {
+        if(document.getElementById('modalBtn').innerText === "Copy") {
+            navigator.clipboard.writeText(document.getElementById('dataArea').value);
+            showToast("Copied to Clipboard!"); 
+            closeModal();
+            return;
+        } 
+        
+        const fileInput = document.getElementById('fileInput');
+        
+        if (fileInput && fileInput.files.length > 0) {
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if(data && data.allData) {
+                        window.allData = data.allData; 
+                        if(data.notesData) window.notesData = data.notesData;
+                        updateUI(); 
+                        showToast("File Restored Successfully!"); 
+                        closeModal();
+                    } else {
+                        throw new Error("Invalid file structure");
+                    }
+                } catch(err) {
+                    showToast("Invalid JSON File!");
+                }
+            };
+            reader.readAsText(file);
+            return;
+        }
+
+        const inputValue = document.getElementById('dataArea').value.trim();
+        if (!inputValue) {
+            showToast("Please paste a code or upload a file!");
+            return;
+        }
+
+        try {
+            let data;
+            try {
+                data = JSON.parse(inputValue);
+            } catch(e1) {
+                data = JSON.parse(decodeBase64Unicode(inputValue));
+            }
+            
+            if(data && data.allData) {
+                window.allData = data.allData; 
+                if(data.notesData) window.notesData = data.notesData;
+                updateUI(); 
+                showToast("Data Restored!"); 
+                closeModal();
+            } else {
+                throw new Error("Missing data structure");
+            }
+        } catch(e) { 
+            showToast("Invalid Code or JSON!"); 
+        }
+    }
+    
+    function closeModal() { document.getElementById('dataModal').style.display = 'none'; }
+</script>
 </body>
 </html>
-
-```
